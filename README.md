@@ -528,6 +528,52 @@ do
 	local TEMPO_MAX_PEGAR = 0.6 -- segundos tentando pegar antes de desistir (sobe se voltar cedo demais)
 	local ultimoObjArma = nil
 	local ultimoTempoArma = 0
+	local RAIO_LOBBY = 150 -- studs ao redor do lobby onde NÃO pega (sobe se ainda pegar no lobby)
+	local NOMES_FACA = { "knife", "faca" }
+	local NOMES_ARMA = { "gun", "revolver" }
+
+	local function paiTemTool(pai, nomes)
+		if not pai then return false end
+		for _, t in ipairs(pai:GetChildren()) do
+			if t:IsA("Tool") then
+				local n = t.Name:lower()
+				for _, nome in ipairs(nomes) do
+					if n:find(nome) then return true end
+				end
+			end
+		end
+		return false
+	end
+
+	local function jogadorTem(plr, nomes)
+		return paiTemTool(plr.Character, nomes) or paiTemTool(plr:FindFirstChildOfClass("Backpack"), nomes)
+	end
+
+	-- Só deixa pegar se: fora do lobby + eu sou inocente + tem assassino vivo + o xerife morreu
+	local function podePegarArma()
+		local meuChar = p.Character
+		local hrp = meuChar and meuChar:FindFirstChild("HumanoidRootPart")
+		if not hrp then return false end
+
+		-- 1) no lobby: não pega
+		if (hrp.Position - COORDENADA_LOBBY).Magnitude < RAIO_LOBBY then return false end
+
+		-- 2) só inocente: se tenho faca (assassino) ou arma (xerife), não pega
+		if jogadorTem(p, NOMES_FACA) or jogadorTem(p, NOMES_ARMA) then return false end
+
+		-- 3) rodada rolando (assassino vivo) e xerife morto (ninguém vivo com arma)
+		local temAssassino = false
+		for _, plr in ipairs(Pessoas:GetPlayers()) do
+			if plr ~= p then
+				local h = plr.Character and plr.Character:FindFirstChildOfClass("Humanoid")
+				if h and h.Health > 0 then
+					if jogadorTem(plr, NOMES_ARMA) then return false end
+					if jogadorTem(plr, NOMES_FACA) then temAssassino = true end
+				end
+			end
+		end
+		return temAssassino
+	end
 
 	local function acharPartArma(obj)
 		if not obj or not obj.Parent then return nil end
@@ -549,6 +595,7 @@ do
 	executarTpArma = function(gunDropObj)
 		if pegandoArma or not tpAutogunAtivo then return end
 		if gunDropObj == ultimoObjArma and tick() - ultimoTempoArma < 1.5 then return end
+		if not podePegarArma() then return end
 
 		local meuChar = p.Character
 		local hum = meuChar and meuChar:FindFirstChildOfClass("Humanoid")
@@ -626,7 +673,7 @@ do
 	task.spawn(function()
 		while true do
 			task.wait(0.05)
-			if tpAutogunAtivo and not pegandoArma then
+			if tpAutogunAtivo and not pegandoArma and podePegarArma() then
 				local arma = buscarArmaExistente()
 				if arma then executarTpArma(arma) end
 			end
