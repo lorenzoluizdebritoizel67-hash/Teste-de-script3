@@ -1092,23 +1092,52 @@ do
 
 	local cloneref = cloneref or function(x) return x end
 	local TweenService = cloneref(game:GetService("TweenService"))
-	local SPEED = 28 -- studs/s. mais alto = mais risco
+	local SPEED = 32          -- studs/s. mais alto = mais rápido, mais risco
+	local DIST_COLETA = 3     -- studs: chegou perto assim, já coleta e parte pra próxima
+	local TEMPO_IGNORAR = 2.5 -- segundos ignorando uma moeda já coletada (o servidor demora a removê-la)
 	local conexoes = {}
 	local sessao = 0
 
-	local function mapaComMoedas()
+	-- Lobby nunca conta como mapa (pelo nome e pela posição)
+	local function ehLobby(modelo)
+		if modelo.Name:lower():find("lobby") then return true end
+		local ok, pivo = pcall(function() return modelo:GetPivot().Position end)
+		if ok and (pivo - COORDENADA_LOBBY).Magnitude < 150 then return true end
+		return false
+	end
+
+	-- exigeMoedas = true: só o mapa da partida (tem CoinContainer)
+	-- exigeMoedas = false: aceita também modelo com Spawns
+	local function acharMapa(exigeMoedas)
+		local function serve(v)
+			if not v:IsA("Model") or ehLobby(v) then return false end
+			if v:FindFirstChild("CoinContainer") then return true end
+			return (not exigeMoedas) and v:FindFirstChild("Spawns") ~= nil
+		end
 		for _, v in ipairs(Workspace:GetChildren()) do
-			if v:IsA("Model") and v.Name ~= "Lobby" and v:FindFirstChild("CoinContainer") then
-				return v
+			if serve(v) then return v end
+		end
+		-- alguns jogos guardam o mapa dentro de uma pasta
+		for _, v in ipairs(Workspace:GetChildren()) do
+			if v:IsA("Folder") then
+				for _, w in ipairs(v:GetChildren()) do
+					if serve(w) then return w end
+				end
 			end
 		end
 		return nil
 	end
 
-	local function moedaMaisPerto(container, root)
+	local function moedaMaisPerto(container, root, visitadas)
+		local agora = os.clock()
+		for moeda, t in pairs(visitadas) do
+			if agora - t > TEMPO_IGNORAR or not moeda.Parent then
+				visitadas[moeda] = nil
+			end
+		end
 		local melhor, melhorDist = nil, math.huge
 		for _, c in ipairs(container:GetChildren()) do
-			if c:IsA("BasePart") and c.Name == "Coin_Server" then
+			if c:IsA("BasePart") and c.Name == "Coin_Server" and not visitadas[c] then
 				local d = (c.Position - root.Position).Magnitude
 				if d < melhorDist then
 					melhor, melhorDist = c, d
@@ -1163,23 +1192,37 @@ do
 		end
 
 		task.spawn(function()
+			local visitadas = {}
+			local mapa = nil
+
 			while ativo() do
-				task.wait(0.2)
-				local mapa = mapaComMoedas()
+				task.wait() -- 1 frame: reage na hora quando aparece moeda nova
+
 				local char = p.Character
 				local root = char and char:FindFirstChild("HumanoidRootPart")
-				if not (mapa and root) then continue end
+				local h = char and char:FindFirstChildOfClass("Humanoid")
+				if not root or not h or h.Health <= 0 then
+					task.wait(0.2)
+					continue
+				end
+
+				-- procura o mapa só quando não tem um válido guardado (evita varrer o Workspace todo frame)
+				if not (mapa and mapa.Parent and mapa:FindFirstChild("CoinContainer")) then
+					mapa = acharMapa(true)
+					if not mapa then
+						task.wait(0.3)
+						continue
+					end
+				end
 
 				local container = mapa:FindFirstChild("CoinContainer")
-				if not container then continue end
-
-				local moeda = moedaMaisPerto(container, root)
+				local moeda = container and moedaMaisPerto(container, root, visitadas)
 				if not moeda then continue end
 
 				local dist = (moeda.Position - root.Position).Magnitude
 				local tween = TweenService:Create(
 					root,
-					TweenInfo.new(math.max(dist / SPEED, 0.1), Enum.EasingStyle.Linear),
+					TweenInfo.new(math.max(dist / SPEED, 0.05), Enum.EasingStyle.Linear),
 					{ CFrame = CFrame.new(moeda.Position) }
 				)
 				tween:Play()
@@ -1188,6 +1231,10 @@ do
 				while tween.PlaybackState == Enum.PlaybackState.Playing
 					and moeda.Parent and root.Parent and ativo()
 					and os.clock() - inicio < 15 do
+					-- chegou perto: coleta já e vai pra próxima, sem esperar o tween terminar
+					if (root.Position - moeda.Position).Magnitude <= DIST_COLETA then
+						break
+					end
 					task.wait()
 				end
 				tween:Cancel()
@@ -1198,7 +1245,7 @@ do
 						firetouchinterest(root, moeda, 1)
 					end)
 				end
-				task.wait(0.15)
+				visitadas[moeda] = os.clock()
 			end
 			if sessao == minha then pararFarm() end
 		end)
@@ -1209,20 +1256,11 @@ do
 	end)
 
 	-- ===== TP ATÉ MAPA =====
-	local function mapaAtivo()
-		for _, v in ipairs(Workspace:GetChildren()) do
-			if v:IsA("Model") and v.Name ~= "Lobby"
-				and (v:FindFirstChild("Spawns") or v:FindFirstChild("CoinContainer")) then
-				return v
-			end
-		end
-		return nil
-	end
-
 	local function esperarMapa(tempo)
 		local t = os.clock()
 		while os.clock() - t < tempo do
-			local m = mapaAtivo()
+			-- primeiro o mapa da partida (CoinContainer); só depois aceita modelo com Spawns
+			local m = acharMapa(true) or acharMapa(false)
 			if m then return m end
 			task.wait(0.5)
 		end
@@ -1239,6 +1277,7 @@ do
 				warn("[xX_Xx Hub] sem mapa ativo")
 				return
 			end
+			print("[xX_Xx Hub] tp mapa: " .. mapa:GetFullName())
 
 			local char = p.Character or p.CharacterAdded:Wait()
 			local root = char:WaitForChild("HumanoidRootPart", 5)
