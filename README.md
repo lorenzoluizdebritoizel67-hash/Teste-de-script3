@@ -531,6 +531,24 @@ do
 	local RAIO_LOBBY = 150 -- studs ao redor do lobby onde NÃO pega (sobe se ainda pegar no lobby)
 	local NOMES_FACA = { "knife", "faca" }
 	local NOMES_ARMA = { "gun", "revolver" }
+	local bloqueadoPorMorte = false -- morreu na rodada: não pega arma até a rodada acabar
+	local tentativasPorArma = setmetatable({}, { __mode = "k" })
+	local MAX_TENTATIVAS = 3 -- por arma caída; evita ficar indo e voltando sem parar
+	local semArmaDesde = nil
+	local ultimaChecagemRodada = 0
+
+	local function observarMorte(char)
+		local h = char:WaitForChild("Humanoid", 5)
+		if h then
+			h.Died:Connect(function()
+				bloqueadoPorMorte = true
+			end)
+		end
+	end
+	if p.Character then task.spawn(observarMorte, p.Character) end
+	p.CharacterAdded:Connect(function(char)
+		task.spawn(observarMorte, char)
+	end)
 
 	local function paiTemTool(pai, nomes)
 		if not pai then return false end
@@ -550,7 +568,22 @@ do
 	end
 
 	-- Só deixa pegar se: fora do lobby + eu sou inocente + tem assassino vivo + o xerife morreu
+	-- Lobby também pelo chão: se o que está embaixo dos meus pés pertence a algo chamado "lobby", não pega
+	local function estouNoChaoDoLobby(hrp)
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { p.Character }
+		local r = Workspace:Raycast(hrp.Position, Vector3.new(0, -30, 0), params)
+		local a = r and r.Instance
+		while a and a ~= Workspace do
+			if a.Name:lower():find("lobby") then return true end
+			a = a.Parent
+		end
+		return false
+	end
+
 	local function podePegarArma()
+		if bloqueadoPorMorte then return false end
 		local meuChar = p.Character
 		local hrp = meuChar and meuChar:FindFirstChild("HumanoidRootPart")
 		if not hrp then return false end
@@ -572,6 +605,7 @@ do
 				end
 			end
 		end
+		if temAssassino and estouNoChaoDoLobby(hrp) then return false end
 		return temAssassino
 	end
 
@@ -594,8 +628,9 @@ do
 
 	executarTpArma = function(gunDropObj)
 		if pegandoArma or not tpAutogunAtivo then return end
-		if gunDropObj == ultimoObjArma and tick() - ultimoTempoArma < 1.5 then return end
+		if gunDropObj == ultimoObjArma and tick() - ultimoTempoArma < 0.4 then return end
 		if not podePegarArma() then return end
+		if (tentativasPorArma[gunDropObj] or 0) >= MAX_TENTATIVAS then return end
 
 		local meuChar = p.Character
 		local hum = meuChar and meuChar:FindFirstChildOfClass("Humanoid")
@@ -605,6 +640,7 @@ do
 
 		pegandoArma = true
 		ultimoObjArma = gunDropObj
+		tentativasPorArma[gunDropObj] = (tentativasPorArma[gunDropObj] or 0) + 1
 
 		pcall(function()
 			local posOriginal = hrp.CFrame
@@ -672,7 +708,19 @@ do
 	-- backup: caça a arma a cada 0.05s caso o evento não dispare
 	task.spawn(function()
 		while true do
-			task.wait(0.05)
+			task.wait(0.02)
+			if bloqueadoPorMorte and os.clock() - ultimaChecagemRodada > 0.5 then
+				ultimaChecagemRodada = os.clock()
+				if buscarArmaExistente() then
+					semArmaDesde = nil
+				else
+					semArmaDesde = semArmaDesde or os.clock()
+					if os.clock() - semArmaDesde > 2 then
+						bloqueadoPorMorte = false
+						semArmaDesde = nil
+					end
+				end
+			end
 			if tpAutogunAtivo and not pegandoArma and podePegarArma() then
 				local arma = buscarArmaExistente()
 				if arma then executarTpArma(arma) end
@@ -761,7 +809,7 @@ local abaInuteis = criarAreaConteudo()
 abaInuteis.CanvasSize = UDim2.new(0, 0, 0, 300)
 
 local abaConfig = criarAreaConteudo()
-abaConfig.CanvasSize = UDim2.new(0, 0, 0, 585)
+abaConfig.CanvasSize = UDim2.new(0, 0, 0, 630)
 
 -- ==================== PAINEL DAS ABAS ====================
 local sidebar = Instance.new("Frame", f)
@@ -953,6 +1001,19 @@ local function aplicarTema(nomeTema)
 			btn.BackgroundTransparency = 0.35
 			btn.TextColor3 = Color3.fromRGB(255, 255, 255)
 			btn.Font = Enum.Font.GothamBold
+		end
+	elseif nomeTema == "tubers93img" then
+		corPainelAtual = Color3.fromRGB(255, 0, 51)
+		f.BackgroundColor3 = Color3.fromRGB(10, 0, 0)
+		strokeMain.Color = Color3.fromRGB(255, 0, 51)
+		titulo.TextColor3 = Color3.fromRGB(255, 0, 51)
+		titulo.Font = Enum.Font.SourceSansBold
+		definirFundoTema("128448121022700")
+		for _, btn in pairs(todosBotoes) do
+			btn.BackgroundColor3 = Color3.fromRGB(40, 0, 0)
+			btn.BackgroundTransparency = 0.35
+			btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+			btn.Font = Enum.Font.SourceSansBold
 		end
 	elseif nomeTema == "padrao" then
 		painelRgbAtivo = true
@@ -2566,7 +2627,8 @@ local btnTemaMinecraft = criarBtn(abaConfig, "⛏️ Tema Minecraft", UDim2.new(
 local btnTemaTubers = criarBtn(abaConfig, "👺 Tema Tubers93", UDim2.new(0, 0, 0, 188))
 local btnTemaCachorro = criarBtn(abaConfig, "🐶 Tema Cachorro (só proprietário)", UDim2.new(0, 0, 0, 223))
 local btnTemaHST = criarBtn(abaConfig, "💀 Tema HST", UDim2.new(0, 0, 0, 258))
-local btnTemaPadrao = criarBtn(abaConfig, "🔄 Tema Padrão (RGB)", UDim2.new(0, 0, 0, 293))
+local btnTemaTubersImg = criarBtn(abaConfig, "📺 Tema Tubers93 (imagem)", UDim2.new(0, 0, 0, 293))
+local btnTemaPadrao = criarBtn(abaConfig, "🔄 Tema Padrão (RGB)", UDim2.new(0, 0, 0, 328))
 
 btnTemaHacker.MouseButton1Click:Connect(function() aplicarTema("hacker") end)
 btnTemaMinecraft.MouseButton1Click:Connect(function() aplicarTema("minecraft") end)
@@ -2574,11 +2636,12 @@ btnTemaTubers.MouseButton1Click:Connect(function() aplicarTema("tubers93") end)
 btnTemaPadrao.MouseButton1Click:Connect(function() aplicarTema("padrao") end)
 btnTemaCachorro.MouseButton1Click:Connect(function() aplicarTema("cachorro") end)
 btnTemaHST.MouseButton1Click:Connect(function() aplicarTema("hst") end)
+btnTemaTubersImg.MouseButton1Click:Connect(function() aplicarTema("tubers93img") end)
 
-local corPainelBtn = criarBtn(abaConfig, "Cor do Painel: RGB 🌈", UDim2.new(0, 0, 0, 333))
+local corPainelBtn = criarBtn(abaConfig, "Cor do Painel: RGB 🌈", UDim2.new(0, 0, 0, 368))
 local subMenuCores = Instance.new("Frame", abaConfig)
 subMenuCores.Size = UDim2.new(1, 0, 0, 190)
-subMenuCores.Position = UDim2.new(0, 0, 0, 365)
+subMenuCores.Position = UDim2.new(0, 0, 0, 400)
 subMenuCores.BackgroundTransparency = 1
 subMenuCores.Visible = false
 subMenuCores.ZIndex = 5
