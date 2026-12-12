@@ -1092,7 +1092,7 @@ do
 
 	local cloneref = cloneref or function(x) return x end
 	local TweenService = cloneref(game:GetService("TweenService"))
-	local SPEED = 32          -- studs/s. mais alto = mais rápido, mais risco
+	local SPEED = 22          -- studs/s. mais alto = mais rápido, mais risco
 	local DIST_COLETA = 3     -- studs: chegou perto assim, já coleta e parte pra próxima
 	local TEMPO_IGNORAR = 2.5 -- segundos ignorando uma moeda já coletada (o servidor demora a removê-la)
 	local conexoes = {}
@@ -1246,6 +1246,8 @@ do
 					end)
 				end
 				visitadas[moeda] = os.clock()
+				-- pausa curta e variável entre moedas (menos robótico, menos chance de kick)
+				task.wait(0.12 + math.random() * 0.18)
 			end
 			if sessao == minha then pararFarm() end
 		end)
