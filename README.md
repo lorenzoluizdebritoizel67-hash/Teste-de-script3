@@ -1072,17 +1072,14 @@ tpEscolhidoBtn.MouseButton1Click:Connect(function()
 end)
 
 -- ==================== ABA MURDER MYSTERY (MM2) ====================
-local mm2AssassinoBtn = criarBtn(abaMm2, "Ver Assassinos: OFF", UDim2.new(0, 0, 0, 35))
-local mm2XerifeBtn = criarBtn(abaMm2, "Ver Xerifes/Heróis: OFF", UDim2.new(0, 0, 0, 70))
-local mm2InocenteBtn = criarBtn(abaMm2, "Ver Inocentes: OFF", UDim2.new(0, 0, 0, 105))
-local tpAutogunBtn = criarBtn(abaMm2, "TP Autogun: OFF", UDim2.new(0, 0, 0, 210))
-local espArmaBtn = criarBtn(abaMm2, "ESP da Arma do Xerife: OFF", UDim2.new(0, 0, 0, 245))
-local killAllFacaBtn = criarBtn(abaMm2, "Puxar Hitbox p/ Mim (Murder Kill All)", UDim2.new(0, 0, 0, 280))
-local aimbotAssassinoBtn = criarBtn(abaMm2, "Aimbot Apenas no Assassino: OFF", UDim2.new(0, 0, 0, 315))
-local mm2AutoFarmBtn = criarBtn(abaMm2, "Auto Farm: OFF", UDim2.new(0, 0, 0, 350))
-local autoKillAssassinoBtn = criarBtn(abaMm2, "Auto Kill Assassino: OFF", UDim2.new(0, 0, 0, 385))
-local autoKillAllMurderBtn = criarBtn(abaMm2, "Auto Kill All Murder: OFF", UDim2.new(0, 0, 0, 420))
-local tpLobbyBtn = criarBtn(abaMm2, "TP até lobby", UDim2.new(0, 0, 0, 455))
+local tpAutogunBtn = criarBtn(abaMm2, "TP Autogun: OFF", UDim2.new(0, 0, 0, 105))
+local espArmaBtn = criarBtn(abaMm2, "ESP da Arma do Xerife: OFF", UDim2.new(0, 0, 0, 140))
+local killAllFacaBtn = criarBtn(abaMm2, "Puxar Hitbox p/ Mim (Murder Kill All)", UDim2.new(0, 0, 0, 175))
+local aimbotAssassinoBtn = criarBtn(abaMm2, "Aimbot Apenas no Assassino: OFF", UDim2.new(0, 0, 0, 210))
+local mm2AutoFarmBtn = criarBtn(abaMm2, "Auto Farm: OFF", UDim2.new(0, 0, 0, 245))
+local autoKillAssassinoBtn = criarBtn(abaMm2, "Auto Kill Assassino: OFF", UDim2.new(0, 0, 0, 280))
+local autoKillAllMurderBtn = criarBtn(abaMm2, "Auto Kill All Murder: OFF", UDim2.new(0, 0, 0, 315))
+local tpLobbyBtn = criarBtn(abaMm2, "TP até lobby", UDim2.new(0, 0, 0, 350))
 
 killAllFacaBtn.BackgroundColor3 = Color3.fromRGB(150, 0, 0)
 
@@ -1096,41 +1093,14 @@ tpLobbyBtn.MouseButton1Click:Connect(function()
 end)
 
 do
-	local mm2ChamsBtn = criarBtn(abaMm2, "ESP Chams (todos): OFF", UDim2.new(0, 0, 0, 0))
-
-	local function atualizarVisualChams()
-		mm2AssassinoBtn.Text = mm2AssassinoAtivo and "Ver Assassinos: ON" or "Ver Assassinos: OFF"
-		mm2AssassinoBtn.BackgroundColor3 = mm2AssassinoAtivo and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
-		mm2XerifeBtn.Text = mm2XerifeAtivo and "Ver Xerifes/Heróis: ON" or "Ver Xerifes/Heróis: OFF"
-		mm2XerifeBtn.BackgroundColor3 = mm2XerifeAtivo and Color3.fromRGB(0, 100, 180) or Color3.fromRGB(25, 25, 25)
-		mm2InocenteBtn.Text = mm2InocenteAtivo and "Ver Inocentes: ON" or "Ver Inocentes: OFF"
-		mm2InocenteBtn.BackgroundColor3 = mm2InocenteAtivo and Color3.fromRGB(0, 150, 0) or Color3.fromRGB(25, 25, 25)
-
-		local todos = mm2AssassinoAtivo and mm2XerifeAtivo and mm2InocenteAtivo
-		mm2ChamsBtn.Text = todos and "ESP Chams (todos): ON" or "ESP Chams (todos): OFF"
-		mm2ChamsBtn.BackgroundColor3 = todos and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
-	end
+	local mm2ChamsBtn = criarBtn(abaMm2, "ESP Chams: OFF", UDim2.new(0, 0, 0, 0))
 
 	-- um toque liga (ou desliga) assassino + xerife + inocente de uma vez
 	mm2ChamsBtn.MouseButton1Click:Connect(function()
 		local v = not (mm2AssassinoAtivo and mm2XerifeAtivo and mm2InocenteAtivo)
 		mm2AssassinoAtivo, mm2XerifeAtivo, mm2InocenteAtivo = v, v, v
-		atualizarVisualChams()
-	end)
-
-	mm2AssassinoBtn.MouseButton1Click:Connect(function()
-		mm2AssassinoAtivo = not mm2AssassinoAtivo
-		atualizarVisualChams()
-	end)
-
-	mm2XerifeBtn.MouseButton1Click:Connect(function()
-		mm2XerifeAtivo = not mm2XerifeAtivo
-		atualizarVisualChams()
-	end)
-
-	mm2InocenteBtn.MouseButton1Click:Connect(function()
-		mm2InocenteAtivo = not mm2InocenteAtivo
-		atualizarVisualChams()
+		mm2ChamsBtn.Text = v and "ESP Chams: ON" or "ESP Chams: OFF"
+		mm2ChamsBtn.BackgroundColor3 = v and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
 	end)
 end
 
@@ -1392,7 +1362,7 @@ do
 
 	-- botão na aba MM2: divide a linha com o "TP até lobby"
 	tpLobbyBtn.Size = UDim2.new(0.5, -4, 0, 28)
-	local tpMapaBtn = criarBtn(abaMm2, "TP até mapa", UDim2.new(0.5, 4, 0, 455), UDim2.new(0.5, -4, 0, 28))
+	local tpMapaBtn = criarBtn(abaMm2, "TP até mapa", UDim2.new(0.5, 4, 0, 350), UDim2.new(0.5, -4, 0, 28))
 	tpMapaBtn.MouseButton1Click:Connect(function()
 		getgenv().MilkTpMapa()
 	end)
@@ -1987,7 +1957,7 @@ local P2 = [==[
 	end)
 
 	-- ===================== MENU (ABA MURDER MYSTERY) + BOTÕES NA TELA =====================
-	abaMm2.CanvasSize = UDim2.new(0, 0, 0, 1100)
+	abaMm2.CanvasSize = UDim2.new(0, 0, 0, 980)
 
 	local function criarRotulo(txt, y)
 		local l = Instance.new("TextLabel", abaMm2)
@@ -2030,25 +2000,25 @@ local P2 = [==[
 		end
 	end
 
-	criarRotulo("--- BOTÕES NA TELA: XERIFE ---", 487)
-	local btnTelaAimbot = criarBtn(abaMm2, "🎯 Botão na tela: Aimbot Apenas no Assassino: OFF", UDim2.new(0, 0, 0, 509))
-	local btnTelaAutoKill = criarBtn(abaMm2, "🎯☠️ Botão na tela: Auto Kill Assassino: OFF", UDim2.new(0, 0, 0, 544))
-	local btnTelaAutogun = criarBtn(abaMm2, "🔫 Botão na tela: TP Autogun: OFF", UDim2.new(0, 0, 0, 579))
-	local btnMoveisXerife = criarBtn(abaMm2, "Botões móveis (Xerife): OFF", UDim2.new(0, 0, 0, 614))
+	criarRotulo("--- BOTÕES NA TELA: XERIFE ---", 382)
+	local btnTelaAimbot = criarBtn(abaMm2, "🎯 Botão na tela: Aimbot Apenas no Assassino: OFF", UDim2.new(0, 0, 0, 404))
+	local btnTelaAutoKill = criarBtn(abaMm2, "🎯☠️ Botão na tela: Auto Kill Assassino: OFF", UDim2.new(0, 0, 0, 439))
+	local btnTelaAutogun = criarBtn(abaMm2, "🔫 Botão na tela: TP Autogun: OFF", UDim2.new(0, 0, 0, 474))
+	local btnMoveisXerife = criarBtn(abaMm2, "Botões móveis (Xerife): OFF", UDim2.new(0, 0, 0, 509))
 
-	criarRotulo("--- ASSASSINO ---", 654)
-	local killAuraBtn = criarBtn(abaMm2, "🗡️ Kill Aura Murder: OFF", UDim2.new(0, 0, 0, 676))
-	local autoFacaBtn = criarBtn(abaMm2, "🔪 Auto Lançar Faca: OFF", UDim2.new(0, 0, 0, 711))
-	local btnTelaFaca = criarBtn(abaMm2, "🔪 Botão na tela: Tacar a Faca: OFF", UDim2.new(0, 0, 0, 746))
-	local btnTelaKillAll = criarBtn(abaMm2, "☠️🔪 Botão na tela: Auto Kill Murder All: OFF", UDim2.new(0, 0, 0, 781))
-	local btnTelaAura = criarBtn(abaMm2, "🗡️ Botão na tela: Kill Aura Murder: OFF", UDim2.new(0, 0, 0, 816))
-	local btnMoveisAssassino = criarBtn(abaMm2, "Botões móveis (Assassino): OFF", UDim2.new(0, 0, 0, 851))
+	criarRotulo("--- ASSASSINO ---", 549)
+	local killAuraBtn = criarBtn(abaMm2, "🗡️ Kill Aura Murder: OFF", UDim2.new(0, 0, 0, 571))
+	local autoFacaBtn = criarBtn(abaMm2, "🔪 Auto Lançar Faca: OFF", UDim2.new(0, 0, 0, 606))
+	local btnTelaFaca = criarBtn(abaMm2, "🔪 Botão na tela: Tacar a Faca: OFF", UDim2.new(0, 0, 0, 641))
+	local btnTelaKillAll = criarBtn(abaMm2, "☠️🔪 Botão na tela: Auto Kill Murder All: OFF", UDim2.new(0, 0, 0, 676))
+	local btnTelaAura = criarBtn(abaMm2, "🗡️ Botão na tela: Kill Aura Murder: OFF", UDim2.new(0, 0, 0, 711))
+	local btnMoveisAssassino = criarBtn(abaMm2, "Botões móveis (Assassino): OFF", UDim2.new(0, 0, 0, 746))
 
-	criarRotulo("--- GERAL ---", 887)
-	local btnTelaLobby = criarBtn(abaMm2, "Botão na tela: TP até o lobby: OFF", UDim2.new(0, 0, 0, 909))
-	local btnTelaMapa = criarBtn(abaMm2, "Botão na tela: TP até mapa: OFF", UDim2.new(0, 0, 0, 944))
-	local btnTelaFarm = criarBtn(abaMm2, "💰 Botão na tela: Auto Farm: OFF", UDim2.new(0, 0, 0, 979))
-	local btnMoveisGeral = criarBtn(abaMm2, "Botões móveis (Geral): OFF", UDim2.new(0, 0, 0, 1014))
+	criarRotulo("--- GERAL ---", 782)
+	local btnTelaLobby = criarBtn(abaMm2, "Botão na tela: TP até o lobby: OFF", UDim2.new(0, 0, 0, 804))
+	local btnTelaMapa = criarBtn(abaMm2, "Botão na tela: TP até mapa: OFF", UDim2.new(0, 0, 0, 839))
+	local btnTelaFarm = criarBtn(abaMm2, "💰 Botão na tela: Auto Farm: OFF", UDim2.new(0, 0, 0, 874))
+	local btnMoveisGeral = criarBtn(abaMm2, "Botões móveis (Geral): OFF", UDim2.new(0, 0, 0, 909))
 
 	local function setKillAura(v)
 		MM2Novo.killAura = v
@@ -2441,8 +2411,8 @@ xpcall(function()
 		Innocent = Color3.fromRGB(0, 255, 0),
 	}
 
-	local espLineMm2Btn = criarBtn(abaMm2, "ESP LINE: OFF", UDim2.new(0, 0, 0, 140))
-	local ladoBtn = criarBtn(abaMm2, "Linha: Em baixo", UDim2.new(0, 0, 0, 175))
+	local espLineMm2Btn = criarBtn(abaMm2, "ESP LINE: OFF", UDim2.new(0, 0, 0, 35))
+	local ladoBtn = criarBtn(abaMm2, "Linha: Em baixo", UDim2.new(0, 0, 0, 70))
 
 	local function esconderTudo()
 		for _, linha in pairs(mm2TracerLines) do
