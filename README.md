@@ -1071,11 +1071,7 @@ espArmaBtn.MouseButton1Click:Connect(function()
 	end
 end)
 
-mm2AutoFarmBtn.MouseButton1Click:Connect(function()
-	mm2AutoFarmAtivo = not mm2AutoFarmAtivo
-	mm2AutoFarmBtn.Text = mm2AutoFarmAtivo and "Auto Farm: ON" or "Auto Farm: OFF"
-	mm2AutoFarmBtn.BackgroundColor3 = mm2AutoFarmAtivo and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
-end)
+-- (o handler do botão Auto Farm agora fica dentro do bloco "AUTO FARM (novo)" abaixo)
 
 autoKillAssassinoBtn.MouseButton1Click:Connect(function()
 	autoKillAssassinoAtivo = not autoKillAssassinoAtivo
@@ -1089,61 +1085,194 @@ autoKillAllMurderBtn.MouseButton1Click:Connect(function()
 	autoKillAllMurderBtn.BackgroundColor3 = autoKillAllMurderAtivo and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
 end)
 
--- SISTEMA DE AUTO FARM (SEM PUXAR DE VOLTA QUANDO MORTO)
-task.spawn(function()
-	while true do
-		task.wait(0.05)
-		if mm2AutoFarmAtivo then
-			pcall(function()
-				local char = p.Character
-				local hrp = char and char:FindFirstChild("HumanoidRootPart")
-				local hum = char and char:FindFirstChildOfClass("Humanoid")
-				
-				if not char or not hrp or not hum or hum.Health <= 0 then
-					return
+-- AUTO FARM (novo) + TP ATÉ MAPA
+do
+	if getgenv().MilkFarmCleanup then pcall(getgenv().MilkFarmCleanup) end
+	getgenv().MilkFarm = false
+
+	local cloneref = cloneref or function(x) return x end
+	local TweenService = cloneref(game:GetService("TweenService"))
+	local SPEED = 28 -- studs/s. mais alto = mais risco
+	local conexoes = {}
+	local sessao = 0
+
+	local function mapaComMoedas()
+		for _, v in ipairs(Workspace:GetChildren()) do
+			if v:IsA("Model") and v.Name ~= "Lobby" and v:FindFirstChild("CoinContainer") then
+				return v
+			end
+		end
+		return nil
+	end
+
+	local function moedaMaisPerto(container, root)
+		local melhor, melhorDist = nil, math.huge
+		for _, c in ipairs(container:GetChildren()) do
+			if c:IsA("BasePart") and c.Name == "Coin_Server" then
+				local d = (c.Position - root.Position).Magnitude
+				if d < melhorDist then
+					melhor, melhorDist = c, d
 				end
+			end
+		end
+		return melhor
+	end
 
-				for _, part in pairs(char:GetDescendants()) do
-					if part:IsA("BasePart") then part.CanCollide = false end
-				end
-
-				local moedaAlvo = nil
-				local menorDistancia = math.huge
-
-				for _, obj in pairs(Workspace:GetDescendants()) do
-					if obj:IsA("BasePart") and (obj.Name == "Coin" or obj.Name == "CoinVisual" or obj.Name == "Drop") then
-						local dist = (hrp.Position - obj.Position).Magnitude
-						if dist < menorDistancia then
-							menorDistancia = dist
-							moedaAlvo = obj
-						end
+	local function pararFarm()
+		sessao += 1
+		getgenv().MilkFarm = false
+		mm2AutoFarmAtivo = false
+		for _, c in ipairs(conexoes) do
+			pcall(function() c:Disconnect() end)
+		end
+		table.clear(conexoes)
+		mm2AutoFarmBtn.Text = "Auto Farm: OFF"
+		mm2AutoFarmBtn.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+		if not noclipAtivo then
+			local char = p.Character
+			if char then
+				for _, part in ipairs(char:GetChildren()) do
+					if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+						part.CanCollide = true
 					end
 				end
-
-				if moedaAlvo and moedaAlvo.Parent and hum.Health > 0 then
-					hum.PlatformStand = true
-					local destino = moedaAlvo.Position
-					local distanciaAtual = (hrp.Position - destino).Magnitude
-
-					if distanciaAtual > 1.5 then
-						hrp.CFrame = hrp.CFrame:Lerp(CFrame.new(destino), 0.25)
-					else
-						hrp.CFrame = CFrame.new(destino)
-					end
-					hrp.AssemblyLinearVelocity = Vector3.zero
-					hrp.AssemblyAngularVelocity = Vector3.zero
-				else
-					hum.PlatformStand = false
-				end
-			end)
-		else
-			pcall(function()
-				local hum = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
-				if hum then hum.PlatformStand = false end
-			end)
+			end
 		end
 	end
-end)
+	getgenv().MilkFarmCleanup = pararFarm
+
+	local function iniciarFarm()
+		if getgenv().MilkFarm then return end
+		getgenv().MilkFarm = true
+		mm2AutoFarmAtivo = true
+		sessao += 1
+		local minha = sessao
+		mm2AutoFarmBtn.Text = "Auto Farm: ON"
+		mm2AutoFarmBtn.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
+
+		table.insert(conexoes, RunService.Stepped:Connect(function()
+			local char = p.Character
+			if not char then return end
+			for _, part in ipairs(char:GetDescendants()) do
+				if part:IsA("BasePart") then part.CanCollide = false end
+			end
+		end))
+
+		local function ativo()
+			return getgenv().MilkFarm and sessao == minha
+		end
+
+		task.spawn(function()
+			while ativo() do
+				task.wait(0.2)
+				local mapa = mapaComMoedas()
+				local char = p.Character
+				local root = char and char:FindFirstChild("HumanoidRootPart")
+				if not (mapa and root) then continue end
+
+				local container = mapa:FindFirstChild("CoinContainer")
+				if not container then continue end
+
+				local moeda = moedaMaisPerto(container, root)
+				if not moeda then continue end
+
+				local dist = (moeda.Position - root.Position).Magnitude
+				local tween = TweenService:Create(
+					root,
+					TweenInfo.new(math.max(dist / SPEED, 0.1), Enum.EasingStyle.Linear),
+					{ CFrame = CFrame.new(moeda.Position) }
+				)
+				tween:Play()
+
+				local inicio = os.clock()
+				while tween.PlaybackState == Enum.PlaybackState.Playing
+					and moeda.Parent and root.Parent and ativo()
+					and os.clock() - inicio < 15 do
+					task.wait()
+				end
+				tween:Cancel()
+
+				if moeda.Parent and root.Parent and firetouchinterest then
+					pcall(function()
+						firetouchinterest(root, moeda, 0)
+						firetouchinterest(root, moeda, 1)
+					end)
+				end
+				task.wait(0.15)
+			end
+			if sessao == minha then pararFarm() end
+		end)
+	end
+
+	mm2AutoFarmBtn.MouseButton1Click:Connect(function()
+		if getgenv().MilkFarm then pararFarm() else iniciarFarm() end
+	end)
+
+	-- ===== TP ATÉ MAPA =====
+	local function mapaAtivo()
+		for _, v in ipairs(Workspace:GetChildren()) do
+			if v:IsA("Model") and v.Name ~= "Lobby"
+				and (v:FindFirstChild("Spawns") or v:FindFirstChild("CoinContainer")) then
+				return v
+			end
+		end
+		return nil
+	end
+
+	local function esperarMapa(tempo)
+		local t = os.clock()
+		while os.clock() - t < tempo do
+			local m = mapaAtivo()
+			if m then return m end
+			task.wait(0.5)
+		end
+		return nil
+	end
+
+	local ocupadoTp = false
+	getgenv().MilkTpMapa = function()
+		if ocupadoTp then return end
+		ocupadoTp = true
+		pcall(function()
+			local mapa = esperarMapa(20)
+			if not mapa then
+				warn("[xX_Xx Hub] sem mapa ativo")
+				return
+			end
+
+			local char = p.Character or p.CharacterAdded:Wait()
+			local root = char:WaitForChild("HumanoidRootPart", 5)
+			if not root then return end
+
+			local pos
+			local lista = {}
+			local spawns = mapa:FindFirstChild("Spawns")
+			if spawns then
+				for _, s in ipairs(spawns:GetChildren()) do
+					if s:IsA("BasePart") then table.insert(lista, s) end
+				end
+			end
+
+			if #lista > 0 then
+				pos = lista[math.random(1, #lista)].Position + Vector3.new(0, 4, 0)
+			else
+				local cf, size = mapa:GetBoundingBox()
+				pos = cf.Position + Vector3.new(0, size.Y / 2 + 5, 0)
+			end
+
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.CFrame = CFrame.new(pos)
+		end)
+		ocupadoTp = false
+	end
+
+	-- botão na aba MM2: divide a linha com o "TP até lobby"
+	tpLobbyBtn.Size = UDim2.new(0.5, -4, 0, 28)
+	local tpMapaBtn = criarBtn(abaMm2, "TP até mapa", UDim2.new(0.5, 4, 0, 350), UDim2.new(0.5, -4, 0, 28))
+	tpMapaBtn.MouseButton1Click:Connect(function()
+		getgenv().MilkTpMapa()
+	end)
+end
 
 -- FUNÇÃO AUXILIAR PARA EQUIPAR ARMA DO XERIFE
 local function ehArmaXerife(tool)
@@ -1734,7 +1863,7 @@ local P2 = [==[
 	end)
 
 	-- ===================== MENU (ABA MURDER MYSTERY) + BOTÕES NA TELA =====================
-	abaMm2.CanvasSize = UDim2.new(0, 0, 0, 1000)
+	abaMm2.CanvasSize = UDim2.new(0, 0, 0, 1100)
 
 	local function criarRotulo(txt, y)
 		local l = Instance.new("TextLabel", abaMm2)
@@ -1793,7 +1922,8 @@ local P2 = [==[
 
 	criarRotulo("--- GERAL ---", 782)
 	local btnTelaLobby = criarBtn(abaMm2, "Botão na tela: TP até o lobby: OFF", UDim2.new(0, 0, 0, 804))
-	local btnMoveisGeral = criarBtn(abaMm2, "Botões móveis (Geral): OFF", UDim2.new(0, 0, 0, 839))
+	local btnTelaMapa = criarBtn(abaMm2, "Botão na tela: TP até mapa: OFF", UDim2.new(0, 0, 0, 839))
+	local btnMoveisGeral = criarBtn(abaMm2, "Botões móveis (Geral): OFF", UDim2.new(0, 0, 0, 874))
 
 	local function setKillAura(v)
 		MM2Novo.killAura = v
@@ -1889,6 +2019,10 @@ local P2 = [==[
 				hrp.CFrame = CFrame.new(COORDENADA_LOBBY)
 			end
 		end)
+	local flMapa = criarFlutuante("🗺️", "geral", 2, nil, function()
+		local fn = getgenv().MilkTpMapa
+		if fn then fn() end
+	end)
 
 	local function ligarMenuTela(menuBtn, textoBase, fl)
 		menuBtn.MouseButton1Click:Connect(function()
@@ -1903,6 +2037,7 @@ local P2 = [==[
 	ligarMenuTela(btnTelaKillAll, "☠️🔪 Botão na tela: Auto Kill Murder All", flKillAll)
 	ligarMenuTela(btnTelaAura, "🗡️ Botão na tela: Kill Aura Murder", flAura)
 	ligarMenuTela(btnTelaLobby, "Botão na tela: TP até o lobby", flLobby)
+	ligarMenuTela(btnTelaMapa, "Botão na tela: TP até mapa", flMapa)
 
 	local function aplicarMoveis(grupo, v)
 		moveis[grupo] = v
@@ -2171,7 +2306,7 @@ xpcall(function()
 
 	local rotulo = Instance.new("TextLabel", abaMm2)
 	rotulo.Size = UDim2.new(1, 0, 0, 20)
-	rotulo.Position = UDim2.new(0, 0, 0, 879)
+	rotulo.Position = UDim2.new(0, 0, 0, 914)
 	rotulo.Text = "--- ESP LINE (por papel) ---"
 	rotulo.Font = Enum.Font.Code
 	rotulo.TextSize = 11
@@ -2179,8 +2314,8 @@ xpcall(function()
 	rotulo.BackgroundTransparency = 1
 	rotulo.ZIndex = 5
 
-	local espLineMm2Btn = criarBtn(abaMm2, "ESP LINE: OFF", UDim2.new(0, 0, 0, 901))
-	local ladoBtn = criarBtn(abaMm2, "Linha: Em baixo", UDim2.new(0, 0, 0, 936))
+	local espLineMm2Btn = criarBtn(abaMm2, "ESP LINE: OFF", UDim2.new(0, 0, 0, 936))
+	local ladoBtn = criarBtn(abaMm2, "Linha: Em baixo", UDim2.new(0, 0, 0, 971))
 
 	local function esconderTudo()
 		for _, linha in pairs(mm2TracerLines) do
@@ -3177,6 +3312,9 @@ RunService.RenderStepped:Connect(function()
 end)
 
 excluir.MouseButton1Click:Connect(function()
+	pcall(function()
+		if getgenv().MilkFarmCleanup then getgenv().MilkFarmCleanup() end
+	end)
 	for _, l in pairs(espTracerLines) do
 		if l then l:Remove() end
 	end
