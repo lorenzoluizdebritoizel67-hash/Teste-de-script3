@@ -1,11 +1,11 @@
--- xX_Xx Hub v138 - PARTE 1/2: execute ESTA primeiro. Nada aparece na tela.
+-- xX_Xx Hub v139 - PARTE 1/2: execute ESTA primeiro. Nada aparece na tela.
 -- Depois execute a PARTE 2.
 getgenv().HUB_P1 = [==[
 if not game:IsLoaded() then game.Loaded:Wait() end
 
 -- ==================== SISTEMA DE KEY (PRIMEIRO) ====================
 local KEY_CORRETA = "157"
-local VERSAO_HUB = "v138" -- Mude aqui para v139, v140... a cada update
+local VERSAO_HUB = "v139" -- Mude aqui para v140, v141... a cada update
 local p = game.Players.LocalPlayer
 local PlayerGui = p:WaitForChild("PlayerGui")
 
@@ -1418,27 +1418,99 @@ local function pegarPing(): number
 	return 0.1
 end
 
--- Onde o assassino vai estar quando o tiro chegar (correndo, pulando, ou os dois)
+-- HISTÓRICO DE POSIÇÃO: mede a velocidade real dos jogadores (AssemblyLinearVelocity de gente
+-- replicada vem picada/zerada e faz a mira errar). Não cria locals no escopo principal.
+do
+	getgenv().MilkAimHist = {}
+	if getgenv().MilkAimHistConn then pcall(function() getgenv().MilkAimHistConn:Disconnect() end) end
+	getgenv().MilkAimHistConn = RunService.Heartbeat:Connect(function()
+		local agora = os.clock()
+		local hist = getgenv().MilkAimHist
+		for _, plr in ipairs(Pessoas:GetPlayers()) do
+			if plr ~= p then
+				local char = plr.Character
+				local reg = hist[plr]
+				if not reg or reg.char ~= char then
+					reg = { char = char, s = {} }
+					hist[plr] = reg
+				end
+				local t = char and pegarTronco(char)
+				if t then
+					local am = reg.s
+					am[#am + 1] = { agora, t.Position }
+					while #am > 1 and agora - am[1][1] > 0.35 do
+						table.remove(am, 1)
+					end
+				end
+			end
+		end
+	end)
+
+	-- devolve (velocidade medida, estável?). estável = false se mudou de direção na janela.
+	getgenv().MilkAimVel = function(plr)
+		local reg = getgenv().MilkAimHist[plr]
+		if not reg then return nil end
+		local am = reg.s
+		local n = #am
+		if n < 3 then return nil end
+
+		local novo = am[n]
+		local i = n
+		while i > 1 and novo[1] - am[i - 1][1] <= 0.2 do i = i - 1 end
+		local velho = am[i]
+		local dt = novo[1] - velho[1]
+		if dt < 0.08 then return nil end
+
+		local v = (novo[2] - velho[2]) / dt
+
+		local estavel = true
+		local meio = am[math.floor((i + n) / 2)]
+		local dt1, dt2 = meio[1] - velho[1], novo[1] - meio[1]
+		if dt1 > 0.03 and dt2 > 0.03 then
+			local v1 = Vector3.new((meio[2].X - velho[2].X) / dt1, 0, (meio[2].Z - velho[2].Z) / dt1)
+			local v2 = Vector3.new((novo[2].X - meio[2].X) / dt2, 0, (novo[2].Z - meio[2].Z) / dt2)
+			if v1.Magnitude > 4 and v2.Magnitude > 4 and v1.Unit:Dot(v2.Unit) < 0.5 then
+				estavel = false
+			end
+		end
+		return v, estavel
+	end
+end
+
+-- Onde o assassino vai estar quando o tiro chegar (correndo, pulando, ou os dois).
+-- Devolve (posição prevista, estável?)
 local function preverPosicaoAssassino(alvoChar, alvoHum)
 	local tronco = pegarTronco(alvoChar)
 	if not tronco then return nil end
 
-	local vel = tronco.AssemblyLinearVelocity
-	local velH = Vector3.new(vel.X, 0, vel.Z)
-
-	if velH.Magnitude < 1 and alvoHum.MoveDirection.Magnitude > 0 then
-		velH = alvoHum.MoveDirection * alvoHum.WalkSpeed
+	local plr = Pessoas:GetPlayerFromCharacter(alvoChar)
+	local vMedida, estavel = nil, true
+	if plr and getgenv().MilkAimVel then
+		vMedida, estavel = getgenv().MilkAimVel(plr)
 	end
 
-	local t = pegarPing() + ATRASO_EXTRA
+	local vel = tronco.AssemblyLinearVelocity
+	local velH
+	if vMedida then
+		velH = Vector3.new(vMedida.X, 0, vMedida.Z)
+	else
+		velH = Vector3.new(vel.X, 0, vel.Z)
+		if velH.Magnitude < 1 and alvoHum.MoveDirection.Magnitude > 0 then
+			velH = alvoHum.MoveDirection * alvoHum.WalkSpeed
+		end
+		estavel = true
+	end
+
+	local t = math.max(pegarPing() + ATRASO_EXTRA, 0)
 	local pos = tronco.Position + velH * t
 
 	if alvoHum.FloorMaterial == Enum.Material.Air then
-		local dy = vel.Y * t - 0.5 * Workspace.Gravity * t * t
+		local vy = vMedida and vMedida.Y or vel.Y
+		local dy = vy * t - 0.5 * Workspace.Gravity * t * t
 		pos += Vector3.new(0, math.clamp(dy, -6, 6), 0)
 	end
 
-	return pos
+	return pos, estavel
 end
 
 -- Atira direto, sem depender de toque na tela
@@ -1505,20 +1577,29 @@ task.spawn(function()
 		local alvoPlr, alvoHum, alvoPart = buscarAssassinoVivo()
 		if not alvoPlr or not alvoHum or not alvoPart then continue end
 
-		local prev = preverPosicaoAssassino(alvoPlr.Character, alvoHum)
+		local prev, estavel = preverPosicaoAssassino(alvoPlr.Character, alvoHum)
 		if not prev then continue end
 
 		-- só continua se o assassino estiver visível na tela
 		local _, naTela = Camera:WorldToViewportPoint(alvoPart.Position)
 		if not naTela then continue end
 
-		-- e sem parede no meio (desligue com AIMBOT_EXIGE_LINHA_LIVRE = false)
+		-- alvo mudando de direção: espera estabilizar (até 0.5s; depois atira mesmo assim)
+		if estavel == false then
+			local desde = getgenv().MilkAimInstavel or os.clock()
+			getgenv().MilkAimInstavel = desde
+			if os.clock() - desde < 0.5 then continue end
+		else
+			getgenv().MilkAimInstavel = nil
+		end
+
+		-- e sem parede entre a minha arma e o ponto previsto (desligue com AIMBOT_EXIGE_LINHA_LIVRE = false)
 		if AIMBOT_EXIGE_LINHA_LIVRE then
 			local paramsVisao = RaycastParams.new()
 			paramsVisao.FilterType = Enum.RaycastFilterType.Exclude
 			paramsVisao.FilterDescendantsInstances = { meuChar, alvoPlr.Character }
-			local origemVisao = Camera.CFrame.Position
-			if Workspace:Raycast(origemVisao, alvoPart.Position - origemVisao, paramsVisao) then
+			local origemTiro = hrp.Position + Vector3.new(0, 1.5, 0)
+			if Workspace:Raycast(origemTiro, prev - origemTiro, paramsVisao) then
 				continue
 			end
 		end
@@ -1883,7 +1964,7 @@ xpcall(function()
 			if detectarPapelMM2(p) ~= "Murderer" then continue end
 ]==]
 print("[xX_Xx Hub] Parte 1 carregada. Agora execute a Parte 2.")
--- xX_Xx Hub v138 - PARTE 2/2: execute DEPOIS da Parte 1.
+-- xX_Xx Hub v139 - PARTE 2/2: execute DEPOIS da Parte 1.
 local P1 = getgenv().HUB_P1
 if type(P1) ~= "string" then
 	warn("[xX_Xx Hub] Execute a PARTE 1 primeiro.")
@@ -1929,7 +2010,7 @@ local P2 = [==[
 	end)
 
 	-- ===================== MENU (ABA MURDER MYSTERY) + BOTÕES NA TELA =====================
-	abaMm2.CanvasSize = UDim2.new(0, 0, 0, 980)
+	abaMm2.CanvasSize = UDim2.new(0, 0, 0, 1040)
 
 	local function criarRotulo(txt, y)
 		local l = Instance.new("TextLabel", abaMm2)
@@ -1987,6 +2068,29 @@ local P2 = [==[
 	local btnTelaMapa = criarBtn(abaMm2, "Botão na tela: TP até mapa: OFF", UDim2.new(0, 0, 0, 839))
 	local btnTelaFarm = criarBtn(abaMm2, "💰 Botão na tela: Auto Farm: OFF", UDim2.new(0, 0, 0, 874))
 	local btnMoveisGeral = criarBtn(abaMm2, "Botões móveis (Geral): OFF", UDim2.new(0, 0, 0, 909))
+
+	-- ajuste fino da mira: se o tiro passa ATRÁS do assassino, sobe (+); se passa NA FRENTE, desce (-)
+	local MIRA_PADRAO = ATRASO_EXTRA
+	local miraLabel = criarBtn(abaMm2, "Ajuste da mira: " .. string.format("%.2f", ATRASO_EXTRA) .. "s (toque p/ resetar)", UDim2.new(0, 0, 0, 945))
+	local miraMenos = criarBtn(abaMm2, "-", UDim2.new(0, 0, 0, 977), UDim2.new(0.5, -4, 0, 28))
+	local miraMais = criarBtn(abaMm2, "+", UDim2.new(0.5, 4, 0, 977), UDim2.new(0.5, -4, 0, 28))
+
+	local function atualizarMira()
+		miraLabel.Text = "Ajuste da mira: " .. string.format("%.2f", ATRASO_EXTRA) .. "s (toque p/ resetar)"
+		miraLabel.BackgroundColor3 = math.abs(ATRASO_EXTRA - MIRA_PADRAO) > 0.001 and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
+	end
+	miraMais.MouseButton1Click:Connect(function()
+		ATRASO_EXTRA = math.min(ATRASO_EXTRA + 0.02, 0.4)
+		atualizarMira()
+	end)
+	miraMenos.MouseButton1Click:Connect(function()
+		ATRASO_EXTRA = math.max(ATRASO_EXTRA - 0.02, -0.1)
+		atualizarMira()
+	end)
+	miraLabel.MouseButton1Click:Connect(function()
+		ATRASO_EXTRA = MIRA_PADRAO
+		atualizarMira()
+	end)
 
 	local function setKillAura(v)
 		MM2Novo.killAura = v
