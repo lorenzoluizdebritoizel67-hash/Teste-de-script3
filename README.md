@@ -1,13 +1,15 @@
--- xX_Xx Hub v139 - PARTE 1/2: execute ESTA primeiro. Nada aparece na tela.
+-- xX_Xx Hub v140 - PARTE 1/2: execute ESTA primeiro. Nada aparece na tela.
 -- Depois execute a PARTE 2.
 getgenv().HUB_P1 = [==[
 if not game:IsLoaded() then game.Loaded:Wait() end
 
 -- ==================== SISTEMA DE KEY (PRIMEIRO) ====================
 local KEY_CORRETA = "157"
-local VERSAO_HUB = "v139" -- Mude aqui para v140, v141... a cada update
+local VERSAO_HUB = "v140" -- Mude aqui para v141, v142... a cada update
 local p = game.Players.LocalPlayer
 local PlayerGui = p:WaitForChild("PlayerGui")
+getgenv().MilkHubGen = (getgenv().MilkHubGen or 0) + 1
+local GERACAO_HUB = getgenv().MilkHubGen
 
 do
 local keyGui = Instance.new("ScreenGui", PlayerGui)
@@ -1386,7 +1388,7 @@ end
 
 -- ==================== TIRO DIRETO + PREDIÇÃO (NOVO) ====================
 local Stats = game:GetService("Stats")
-local ATRASO_EXTRA = 0.10 -- sobe se o tiro passa ATRÁS do assassino, desce se passa NA FRENTE
+local ATRASO_EXTRA = 0.05 -- sobe se o tiro passa ATRÁS do assassino, desce se passa NA FRENTE
 
 local miraSilenciosa = nil   -- Vector3 da mira prevista (só durante o tiro)
 local parteSilenciosa = nil  -- parte do assassino (para Mouse.Target)
@@ -1559,7 +1561,7 @@ aimbotAssassinoBtn.MouseButton1Click:Connect(function()
 end)
 
 task.spawn(function()
-	while true do
+	while getgenv().MilkHubGen == GERACAO_HUB do
 		task.wait(0.05)
 
 		if not aimbotApenasAssassinoAtivo or executandoTpTiroRetorno or tick() < cooldownAimbotAssassino then
@@ -1580,9 +1582,28 @@ task.spawn(function()
 		local prev, estavel = preverPosicaoAssassino(alvoPlr.Character, alvoHum)
 		if not prev then continue end
 
-		-- só continua se o assassino estiver visível na tela
-		local _, naTela = Camera:WorldToViewportPoint(alvoPart.Position)
-		if not naTela then continue end
+		-- câmera sempre a atual (o jogo pode trocar a câmera, e a guardada no início fica velha)
+		local cam = Workspace.CurrentCamera
+		if not cam then continue end
+
+		-- 1) o assassino precisa estar NA TELA agora: na frente da câmera e dentro da janela
+		local telaPos, naTela = cam:WorldToViewportPoint(alvoPart.Position)
+		if not naTela or telaPos.Z <= 0 then continue end
+
+		-- 2) e VISÍVEL: nenhuma parede entre a câmera e ele (cabeça, tronco ou raiz)
+		local paramsVisao = RaycastParams.new()
+		paramsVisao.FilterType = Enum.RaycastFilterType.Exclude
+		paramsVisao.FilterDescendantsInstances = { meuChar, alvoPlr.Character }
+		local camPos = cam.CFrame.Position
+		local visivel = false
+		for _, nomeParte in ipairs({ "Head", "UpperTorso", "Torso", "HumanoidRootPart" }) do
+			local parteVisao = alvoPlr.Character:FindFirstChild(nomeParte)
+			if parteVisao and not Workspace:Raycast(camPos, parteVisao.Position - camPos, paramsVisao) then
+				visivel = true
+				break
+			end
+		end
+		if not visivel then continue end
 
 		-- alvo mudando de direção: espera estabilizar (até 0.5s; depois atira mesmo assim)
 		if estavel == false then
@@ -1595,9 +1616,6 @@ task.spawn(function()
 
 		-- e sem parede entre a minha arma e o ponto previsto (desligue com AIMBOT_EXIGE_LINHA_LIVRE = false)
 		if AIMBOT_EXIGE_LINHA_LIVRE then
-			local paramsVisao = RaycastParams.new()
-			paramsVisao.FilterType = Enum.RaycastFilterType.Exclude
-			paramsVisao.FilterDescendantsInstances = { meuChar, alvoPlr.Character }
 			local origemTiro = hrp.Position + Vector3.new(0, 1.5, 0)
 			if Workspace:Raycast(origemTiro, prev - origemTiro, paramsVisao) then
 				continue
@@ -1622,7 +1640,7 @@ end)
 local cooldownTiro = 0
 
 task.spawn(function()
-	while true do
+	while getgenv().MilkHubGen == GERACAO_HUB do
 		task.wait(0.03)
 
 		if not autoKillAssassinoAtivo or executandoTpTiroRetorno or tick() < cooldownTiro then
@@ -1696,7 +1714,7 @@ end)
 
 -- SISTEMA DE AUTO KILL ALL MURDER (SE VOCÊ FOR O ASSASSINO)
 task.spawn(function()
-	while true do
+	while getgenv().MilkHubGen == GERACAO_HUB do
 		task.wait(0.04)
 		if autoKillAllMurderAtivo then
 			pcall(function()
@@ -1887,7 +1905,7 @@ xpcall(function()
 	-- Alguém na frente: teleporta pra trás da pessoa, esfaqueia e volta pro lugar de origem.
 	task.spawn(function()
 		local cooldown = 0
-		while true do
+		while getgenv().MilkHubGen == GERACAO_HUB do
 			task.wait(0.05)
 			if not MM2Novo.killAura or MM2Novo.ocupado or tick() < cooldown then continue end
 
@@ -1953,7 +1971,7 @@ xpcall(function()
 	-- Alguém na frente (e visível): equipa a faca e arremessa na posição prevista do alvo.
 	task.spawn(function()
 		local cooldown = 0
-		while true do
+		while getgenv().MilkHubGen == GERACAO_HUB do
 			task.wait(0.05)
 			if not MM2Novo.autoFaca or MM2Novo.ocupado or tick() < cooldown then continue end
 
@@ -1964,7 +1982,7 @@ xpcall(function()
 			if detectarPapelMM2(p) ~= "Murderer" then continue end
 ]==]
 print("[xX_Xx Hub] Parte 1 carregada. Agora execute a Parte 2.")
--- xX_Xx Hub v139 - PARTE 2/2: execute DEPOIS da Parte 1.
+-- xX_Xx Hub v140 - PARTE 2/2: execute DEPOIS da Parte 1.
 local P1 = getgenv().HUB_P1
 if type(P1) ~= "string" then
 	warn("[xX_Xx Hub] Execute a PARTE 1 primeiro.")
@@ -2010,7 +2028,7 @@ local P2 = [==[
 	end)
 
 	-- ===================== MENU (ABA MURDER MYSTERY) + BOTÕES NA TELA =====================
-	abaMm2.CanvasSize = UDim2.new(0, 0, 0, 1040)
+	abaMm2.CanvasSize = UDim2.new(0, 0, 0, 980)
 
 	local function criarRotulo(txt, y)
 		local l = Instance.new("TextLabel", abaMm2)
@@ -2069,28 +2087,6 @@ local P2 = [==[
 	local btnTelaFarm = criarBtn(abaMm2, "💰 Botão na tela: Auto Farm: OFF", UDim2.new(0, 0, 0, 874))
 	local btnMoveisGeral = criarBtn(abaMm2, "Botões móveis (Geral): OFF", UDim2.new(0, 0, 0, 909))
 
-	-- ajuste fino da mira: se o tiro passa ATRÁS do assassino, sobe (+); se passa NA FRENTE, desce (-)
-	local MIRA_PADRAO = ATRASO_EXTRA
-	local miraLabel = criarBtn(abaMm2, "Ajuste da mira: " .. string.format("%.2f", ATRASO_EXTRA) .. "s (toque p/ resetar)", UDim2.new(0, 0, 0, 945))
-	local miraMenos = criarBtn(abaMm2, "-", UDim2.new(0, 0, 0, 977), UDim2.new(0.5, -4, 0, 28))
-	local miraMais = criarBtn(abaMm2, "+", UDim2.new(0.5, 4, 0, 977), UDim2.new(0.5, -4, 0, 28))
-
-	local function atualizarMira()
-		miraLabel.Text = "Ajuste da mira: " .. string.format("%.2f", ATRASO_EXTRA) .. "s (toque p/ resetar)"
-		miraLabel.BackgroundColor3 = math.abs(ATRASO_EXTRA - MIRA_PADRAO) > 0.001 and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
-	end
-	miraMais.MouseButton1Click:Connect(function()
-		ATRASO_EXTRA = math.min(ATRASO_EXTRA + 0.02, 0.4)
-		atualizarMira()
-	end)
-	miraMenos.MouseButton1Click:Connect(function()
-		ATRASO_EXTRA = math.max(ATRASO_EXTRA - 0.02, -0.1)
-		atualizarMira()
-	end)
-	miraLabel.MouseButton1Click:Connect(function()
-		ATRASO_EXTRA = MIRA_PADRAO
-		atualizarMira()
-	end)
 
 	local function setKillAura(v)
 		MM2Novo.killAura = v
@@ -2242,7 +2238,7 @@ local P2 = [==[
 
 	-- Mantém a cor dos botões na tela igual ao estado real da função (ligada = vermelho)
 	task.spawn(function()
-		while true do
+		while getgenv().MilkHubGen == GERACAO_HUB do
 			task.wait(0.15)
 			for _, fl in ipairs(flutuantes) do
 				fl.btn.BackgroundColor3 = (fl.pegar and fl.pegar()) and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
@@ -2952,7 +2948,7 @@ local excluir = criarBtn(abaScripts, "Excluir Painel", UDim2.new(0, 0, 0, 352))
 excluir.BackgroundColor3 = Color3.fromRGB(120, 20, 20)
 
 task.spawn(function()
-	while true do
+	while getgenv().MilkHubGen == GERACAO_HUB do
 		if painelRgbAtivo and temaAtual == "padrao" then
 			local hue = tick() % 5 / 5
 			local corRgb = Color3.fromHSV(hue, 1, 1)
