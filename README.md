@@ -1,11 +1,11 @@
--- xX_Xx Hub v93 - PARTE 1/2: execute ESTA primeiro. Nada aparece na tela.
+-- xX_Xx Hub v138 - PARTE 1/2: execute ESTA primeiro. Nada aparece na tela.
 -- Depois execute a PARTE 2.
 getgenv().HUB_P1 = [==[
 if not game:IsLoaded() then game.Loaded:Wait() end
 
 -- ==================== SISTEMA DE KEY (PRIMEIRO) ====================
 local KEY_CORRETA = "157"
-local VERSAO_HUB = "v93" -- Mude aqui para v91, v92... a cada update
+local VERSAO_HUB = "v138" -- Mude aqui para v139, v140... a cada update
 local p = game.Players.LocalPlayer
 local PlayerGui = p:WaitForChild("PlayerGui")
 
@@ -598,7 +598,7 @@ local abaInuteis = criarAreaConteudo()
 abaInuteis.CanvasSize = UDim2.new(0, 0, 0, 300)
 
 local abaConfig = criarAreaConteudo()
-abaConfig.CanvasSize = UDim2.new(0, 0, 0, 630)
+abaConfig.CanvasSize = UDim2.new(0, 0, 0, 585)
 
 -- ==================== PAINEL DAS ABAS ====================
 local sidebar = Instance.new("Frame", f)
@@ -791,19 +791,6 @@ local function aplicarTema(nomeTema)
 			btn.TextColor3 = Color3.fromRGB(255, 255, 255)
 			btn.Font = Enum.Font.GothamBold
 		end
-	elseif nomeTema == "tubers93img" then
-		corPainelAtual = Color3.fromRGB(255, 0, 51)
-		f.BackgroundColor3 = Color3.fromRGB(10, 0, 0)
-		strokeMain.Color = Color3.fromRGB(255, 0, 51)
-		titulo.TextColor3 = Color3.fromRGB(255, 0, 51)
-		titulo.Font = Enum.Font.SourceSansBold
-		definirFundoTema("128448121022700")
-		for _, btn in pairs(todosBotoes) do
-			btn.BackgroundColor3 = Color3.fromRGB(40, 0, 0)
-			btn.BackgroundTransparency = 0.35
-			btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-			btn.Font = Enum.Font.SourceSansBold
-		end
 	elseif nomeTema == "padrao" then
 		painelRgbAtivo = true
 		f.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
@@ -893,17 +880,29 @@ do
 	end)
 end
 
--- TP AUTOGUN (novo)
+-- TP AUTOGUN (novo): xerife morre -> detecta a arma -> vai, pega e volta
+-- Só age se EU estiver vivo, fora do lobby e dentro do mapa da partida.
 do
-	local RAIO_LOBBY = 150 -- studs ao redor do lobby onde NÃO pega
-	local busy = false
+	local RAIO_LOBBY = 150   -- studs ao redor do lobby onde NÃO pega
+	local MARGEM_MAPA = 80   -- studs de folga em volta do mapa da partida
+	local TEMPO_MAX = 3      -- segundos tentando pegar antes de desistir
+	local MAX_TENTATIVAS = 3 -- por arma caída (evita ficar indo e voltando sem parar)
+
 	local sessaoGun = 0
-	local bloqueadoPorMorte = false -- morreu na rodada: não pega arma até a rodada acabar
-	local semArmaDesde = nil
+	local ocupado = false
+	local gunAtual = nil
+	local tentativas = setmetatable({}, { __mode = "k" })
 
 	local function getRoot()
 		local char = p.Character
 		return char and char:FindFirstChild("HumanoidRootPart")
+	end
+
+	-- vivo de verdade: checado na hora, a cada vez (não depende do evento Died)
+	local function vivo()
+		local char = p.Character
+		local h = char and char:FindFirstChildOfClass("Humanoid")
+		return h ~= nil and h.Health > 0 and h:GetState() ~= Enum.HumanoidStateType.Dead
 	end
 
 	local function hasTool(name)
@@ -929,80 +928,138 @@ do
 		return false
 	end
 
-	local function observarMorte(char)
-		local h = char:WaitForChild("Humanoid", 5)
-		if h then
-			h.Died:Connect(function()
-				bloqueadoPorMorte = true
-			end)
+	-- mapa da partida (modelo com CoinContainer que não é o lobby) + caixa dele, com cache
+	local mapaCache, mapaCaixa, mapaCaixaT, mapaBuscaT = nil, nil, 0, 0
+	local function caixaDoMapa()
+		if not (mapaCache and mapaCache.Parent and mapaCache:FindFirstChild("CoinContainer")) then
+			mapaCache, mapaCaixa = nil, nil
+			if os.clock() - mapaBuscaT < 1 then return nil end
+			mapaBuscaT = os.clock()
+			local function serve(v)
+				return v:IsA("Model") and not v.Name:lower():find("lobby") and v:FindFirstChild("CoinContainer") ~= nil
+			end
+			for _, v in ipairs(Workspace:GetChildren()) do
+				if serve(v) then mapaCache = v break end
+			end
+			if not mapaCache then
+				for _, v in ipairs(Workspace:GetChildren()) do
+					if v:IsA("Folder") then
+						for _, w in ipairs(v:GetChildren()) do
+							if serve(w) then mapaCache = w break end
+						end
+					end
+					if mapaCache then break end
+				end
+			end
+			if not mapaCache then return nil end
 		end
+		if not mapaCaixa or os.clock() - mapaCaixaT > 3 then
+			local ok, cf, size = pcall(function() return mapaCache:GetBoundingBox() end)
+			if ok then
+				mapaCaixa = { cf = cf, size = size }
+				mapaCaixaT = os.clock()
+			end
+		end
+		return mapaCaixa
 	end
-	if p.Character then task.spawn(observarMorte, p.Character) end
-	p.CharacterAdded:Connect(function(char)
-		task.spawn(observarMorte, char)
-	end)
 
-	local function grab(gun, minha)
-		if busy or not gun.Parent then return end
+	-- true = estou jogando a rodada: vivo + fora do lobby + dentro do mapa
+	local function naRodada()
+		if not vivo() then return false end
+		local root = getRoot()
+		if not root then return false end
+		if noLobby(root) then return false end
+		local caixa = caixaDoMapa()
+		if caixa then
+			local rel = caixa.cf:PointToObjectSpace(root.Position)
+			return math.abs(rel.X) <= caixa.size.X / 2 + MARGEM_MAPA
+				and math.abs(rel.Y) <= caixa.size.Y / 2 + MARGEM_MAPA
+				and math.abs(rel.Z) <= caixa.size.Z / 2 + MARGEM_MAPA
+		end
+		return true -- sem mapa encontrado: vale só a checagem de lobby acima
+	end
+
+	local function parteDaArma(obj)
+		if not obj or not obj.Parent then return nil end
+		if obj:IsA("BasePart") then return obj end
+		return obj:FindFirstChildWhichIsA("BasePart", true)
+	end
+
+	local function pegar(obj, minha)
+		if ocupado or not obj or not obj.Parent then return end
+		if (tentativas[obj] or 0) >= MAX_TENTATIVAS then return end
 		-- murderer ou quem já tem a arma não precisa
 		if hasTool("Gun") or hasTool("Knife") then return end
+		if not naRodada() then return end
 
 		local root = getRoot()
-		if not root or noLobby(root) then return end
+		if not root then return end
 
-		busy = true
-		local back = root.CFrame
-		local started = os.clock()
+		ocupado = true
+		tentativas[obj] = (tentativas[obj] or 0) + 1
+		local voltar = root.CFrame
+		local inicio = os.clock()
 
 		while getgenv().MilkGun
 			and sessaoGun == minha
-			and not bloqueadoPorMorte
-			and gun.Parent
+			and obj.Parent
 			and not hasTool("Gun")
-			and os.clock() - started < 5 do
+			and vivo()
+			and os.clock() - inicio < TEMPO_MAX do
 			root = getRoot()
+			local parte = parteDaArma(obj)
 			if not root then break end
-
-			root.AssemblyLinearVelocity = Vector3.zero
-			root.CFrame = gun.CFrame
-
-			if firetouchinterest then
-				pcall(function()
-					firetouchinterest(root, gun, 0)
-					firetouchinterest(root, gun, 1)
-				end)
+			if parte then
+				root.AssemblyLinearVelocity = Vector3.zero
+				root.AssemblyAngularVelocity = Vector3.zero
+				root.CFrame = parte.CFrame
+				if firetouchinterest then
+					pcall(function()
+						firetouchinterest(root, parte, 0)
+						firetouchinterest(root, parte, 1)
+					end)
+				end
 			end
-			task.wait(0.1)
+			RunService.Heartbeat:Wait() -- 1 frame por tentativa: o mais rápido possível
 		end
 
+		-- volta pro lugar de antes (só se ainda estiver vivo)
 		root = getRoot()
-		if root and not bloqueadoPorMorte then
+		if root and vivo() then
 			root.AssemblyLinearVelocity = Vector3.zero
-			root.CFrame = back
+			root.AssemblyAngularVelocity = Vector3.zero
+			root.CFrame = voltar
 		end
-		busy = false
+		ocupado = false
 	end
+
+	-- detecção instantânea: o xerife morre, a GunDrop aparece e já dispara
+	local geracao = (getgenv().MilkGunGen or 0) + 1
+	getgenv().MilkGunGen = geracao
+	if getgenv().MilkGunConn then pcall(function() getgenv().MilkGunConn:Disconnect() end) end
+	getgenv().MilkGunConn = Workspace.DescendantAdded:Connect(function(d)
+		if getgenv().MilkGunGen ~= geracao then return end
+		if d.Name == "GunDrop" and (d:IsA("BasePart") or d:IsA("Model")) then
+			gunAtual = d
+			if getgenv().MilkGun then
+				task.spawn(pegar, d, sessaoGun)
+			end
+		end
+	end)
 
 	local function iniciarLoop()
 		sessaoGun += 1
 		local minha = sessaoGun
+		-- arma que já estava caída quando ligou
+		if not (gunAtual and gunAtual.Parent) then
+			gunAtual = Workspace:FindFirstChild("GunDrop", true)
+		end
+		-- reforço caso o evento não dispare
 		task.spawn(function()
 			while getgenv().MilkGun and sessaoGun == minha do
-				task.wait(0.5)
-				local gun = Workspace:FindFirstChild("GunDrop", true)
-				if bloqueadoPorMorte then
-					-- libera de novo quando a rodada acaba (sem arma caída por 2s)
-					if gun then
-						semArmaDesde = nil
-					else
-						semArmaDesde = semArmaDesde or os.clock()
-						if os.clock() - semArmaDesde > 2 then
-							bloqueadoPorMorte = false
-							semArmaDesde = nil
-						end
-					end
-				elseif gun and gun:IsA("BasePart") then
-					grab(gun, minha)
+				task.wait(0.05)
+				if gunAtual and gunAtual.Parent then
+					pegar(gunAtual, minha)
 				end
 			end
 		end)
@@ -1826,7 +1883,7 @@ xpcall(function()
 			if detectarPapelMM2(p) ~= "Murderer" then continue end
 ]==]
 print("[xX_Xx Hub] Parte 1 carregada. Agora execute a Parte 2.")
--- xX_Xx Hub v93 - PARTE 2/2: execute DEPOIS da Parte 1.
+-- xX_Xx Hub v138 - PARTE 2/2: execute DEPOIS da Parte 1.
 local P1 = getgenv().HUB_P1
 if type(P1) ~= "string" then
 	warn("[xX_Xx Hub] Execute a PARTE 1 primeiro.")
@@ -2533,8 +2590,7 @@ local btnTemaMinecraft = criarBtn(abaConfig, "⛏️ Tema Minecraft", UDim2.new(
 local btnTemaTubers = criarBtn(abaConfig, "👺 Tema Tubers93", UDim2.new(0, 0, 0, 188))
 local btnTemaCachorro = criarBtn(abaConfig, "🐶 Tema Cachorro (só proprietário)", UDim2.new(0, 0, 0, 223))
 local btnTemaHST = criarBtn(abaConfig, "💀 Tema HST", UDim2.new(0, 0, 0, 258))
-criarBtn(abaConfig, "📺 Tema Tubers93 (imagem)", UDim2.new(0, 0, 0, 293)).MouseButton1Click:Connect(function() aplicarTema("tubers93img") end)
-local btnTemaPadrao = criarBtn(abaConfig, "🔄 Tema Padrão (RGB)", UDim2.new(0, 0, 0, 328))
+local btnTemaPadrao = criarBtn(abaConfig, "🔄 Tema Padrão (RGB)", UDim2.new(0, 0, 0, 293))
 
 btnTemaHacker.MouseButton1Click:Connect(function() aplicarTema("hacker") end)
 btnTemaMinecraft.MouseButton1Click:Connect(function() aplicarTema("minecraft") end)
@@ -2543,10 +2599,10 @@ btnTemaPadrao.MouseButton1Click:Connect(function() aplicarTema("padrao") end)
 btnTemaCachorro.MouseButton1Click:Connect(function() aplicarTema("cachorro") end)
 btnTemaHST.MouseButton1Click:Connect(function() aplicarTema("hst") end)
 
-local corPainelBtn = criarBtn(abaConfig, "Cor do Painel: RGB 🌈", UDim2.new(0, 0, 0, 368))
+local corPainelBtn = criarBtn(abaConfig, "Cor do Painel: RGB 🌈", UDim2.new(0, 0, 0, 333))
 local subMenuCores = Instance.new("Frame", abaConfig)
 subMenuCores.Size = UDim2.new(1, 0, 0, 190)
-subMenuCores.Position = UDim2.new(0, 0, 0, 400)
+subMenuCores.Position = UDim2.new(0, 0, 0, 365)
 subMenuCores.BackgroundTransparency = 1
 subMenuCores.Visible = false
 subMenuCores.ZIndex = 5
