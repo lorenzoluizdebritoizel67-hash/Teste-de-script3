@@ -518,217 +518,6 @@ local function atualizarEspArma()
 	end
 end
 
--- PEGAR ARMA DO XERIFE (RÁPIDO)
--- Só 3 locals no escopo principal (mesmo número do original) para não estourar o limite de 200.
-local pegandoArma = false
-local executarTpArma
-local buscarArmaExistente
-
-do
-	local TEMPO_MAX_PEGAR = 0.6 -- segundos tentando pegar antes de desistir (sobe se voltar cedo demais)
-	local ultimoObjArma = nil
-	local ultimoTempoArma = 0
-	local RAIO_LOBBY = 150 -- studs ao redor do lobby onde NÃO pega (sobe se ainda pegar no lobby)
-	local NOMES_FACA = { "knife", "faca" }
-	local NOMES_ARMA = { "gun", "revolver" }
-	local bloqueadoPorMorte = false -- morreu na rodada: não pega arma até a rodada acabar
-	local tentativasPorArma = setmetatable({}, { __mode = "k" })
-	local MAX_TENTATIVAS = 3 -- por arma caída; evita ficar indo e voltando sem parar
-	local semArmaDesde = nil
-	local ultimaChecagemRodada = 0
-
-	local function observarMorte(char)
-		local h = char:WaitForChild("Humanoid", 5)
-		if h then
-			h.Died:Connect(function()
-				bloqueadoPorMorte = true
-			end)
-		end
-	end
-	if p.Character then task.spawn(observarMorte, p.Character) end
-	p.CharacterAdded:Connect(function(char)
-		task.spawn(observarMorte, char)
-	end)
-
-	local function paiTemTool(pai, nomes)
-		if not pai then return false end
-		for _, t in ipairs(pai:GetChildren()) do
-			if t:IsA("Tool") then
-				local n = t.Name:lower()
-				for _, nome in ipairs(nomes) do
-					if n:find(nome) then return true end
-				end
-			end
-		end
-		return false
-	end
-
-	local function jogadorTem(plr, nomes)
-		return paiTemTool(plr.Character, nomes) or paiTemTool(plr:FindFirstChildOfClass("Backpack"), nomes)
-	end
-
-	-- Só deixa pegar se: fora do lobby + eu sou inocente + tem assassino vivo + o xerife morreu
-	-- Lobby também pelo chão: se o que está embaixo dos meus pés pertence a algo chamado "lobby", não pega
-	local function estouNoChaoDoLobby(hrp)
-		local params = RaycastParams.new()
-		params.FilterType = Enum.RaycastFilterType.Exclude
-		params.FilterDescendantsInstances = { p.Character }
-		local r = Workspace:Raycast(hrp.Position, Vector3.new(0, -30, 0), params)
-		local a = r and r.Instance
-		while a and a ~= Workspace do
-			if a.Name:lower():find("lobby") then return true end
-			a = a.Parent
-		end
-		return false
-	end
-
-	local function podePegarArma()
-		if bloqueadoPorMorte then return false end
-		local meuChar = p.Character
-		local hrp = meuChar and meuChar:FindFirstChild("HumanoidRootPart")
-		if not hrp then return false end
-
-		-- 1) no lobby: não pega
-		if (hrp.Position - COORDENADA_LOBBY).Magnitude < RAIO_LOBBY then return false end
-
-		-- 2) só inocente: se tenho faca (assassino) ou arma (xerife), não pega
-		if jogadorTem(p, NOMES_FACA) or jogadorTem(p, NOMES_ARMA) then return false end
-
-		-- 3) rodada rolando (assassino vivo) e xerife morto (ninguém vivo com arma)
-		local temAssassino = false
-		for _, plr in ipairs(Pessoas:GetPlayers()) do
-			if plr ~= p then
-				local h = plr.Character and plr.Character:FindFirstChildOfClass("Humanoid")
-				if h and h.Health > 0 then
-					if jogadorTem(plr, NOMES_ARMA) then return false end
-					if jogadorTem(plr, NOMES_FACA) then temAssassino = true end
-				end
-			end
-		end
-		if temAssassino and estouNoChaoDoLobby(hrp) then return false end
-		return temAssassino
-	end
-
-	local function acharPartArma(obj)
-		if not obj or not obj.Parent then return nil end
-		if obj:IsA("BasePart") then return obj end
-		return obj:FindFirstChildWhichIsA("BasePart", true)
-	end
-
-	local function temToolArma(pai)
-		if not pai then return false end
-		for _, t in ipairs(pai:GetChildren()) do
-			if t:IsA("Tool") then
-				local n = t.Name:lower()
-				if n:find("gun") or n:find("revolver") then return true end
-			end
-		end
-		return false
-	end
-
-	executarTpArma = function(gunDropObj)
-		if pegandoArma or not tpAutogunAtivo then return end
-		if gunDropObj == ultimoObjArma and tick() - ultimoTempoArma < 0.4 then return end
-		if not podePegarArma() then return end
-		if (tentativasPorArma[gunDropObj] or 0) >= MAX_TENTATIVAS then return end
-
-		local meuChar = p.Character
-		local hum = meuChar and meuChar:FindFirstChildOfClass("Humanoid")
-		local hrp = meuChar and meuChar:FindFirstChild("HumanoidRootPart")
-		if not (hum and hrp and hum.Health > 0) then return end
-		if temToolArma(meuChar) or temToolArma(p:FindFirstChildOfClass("Backpack")) then return end
-
-		pegandoArma = true
-		ultimoObjArma = gunDropObj
-		tentativasPorArma[gunDropObj] = (tentativasPorArma[gunDropObj] or 0) + 1
-
-		pcall(function()
-			local posOriginal = hrp.CFrame
-			local alturaOriginal = Workspace.FallenPartsDestroyHeight
-			pcall(function() Workspace.FallenPartsDestroyHeight = 0/0 end)
-
-			-- se a arma for um Model que ainda não carregou as partes, espera só o necessário
-			local parte = acharPartArma(gunDropObj)
-			local t0 = tick()
-			while not parte and gunDropObj.Parent and tick() - t0 < 0.3 do
-				RunService.Heartbeat:Wait()
-				parte = acharPartArma(gunDropObj)
-			end
-
-			if parte then
-				local inicio = tick()
-				repeat
-					if not parte.Parent or not hrp.Parent then break end
-					hrp.AssemblyLinearVelocity = Vector3.zero
-					hrp.AssemblyAngularVelocity = Vector3.zero
-					hrp.CFrame = parte.CFrame -- vai exatamente na arma, segue ela se cair
-					if type(firetouchinterest) == "function" then
-						pcall(function()
-							firetouchinterest(hrp, parte, 0)
-							firetouchinterest(hrp, parte, 1)
-						end)
-					end
-					RunService.Heartbeat:Wait()
-				until temToolArma(meuChar)
-					or temToolArma(p:FindFirstChildOfClass("Backpack"))
-					or hum.Health <= 0
-					or tick() - inicio > TEMPO_MAX_PEGAR
-			end
-
-			-- volta na hora (importante no void)
-			if hrp and hrp.Parent then
-				hrp.AssemblyLinearVelocity = Vector3.zero
-				hrp.AssemblyAngularVelocity = Vector3.zero
-				hrp.CFrame = posOriginal
-			end
-			pcall(function() Workspace.FallenPartsDestroyHeight = alturaOriginal end)
-		end)
-
-		ultimoTempoArma = tick()
-		pegandoArma = false
-	end
-
-	buscarArmaExistente = function()
-		local obj = Workspace:FindFirstChild("GunDrop", true) or Workspace:FindFirstChild("SheriffGun", true)
-		if obj and not obj:IsDescendantOf(Pessoas) then
-			return obj
-		end
-		return nil
-	end
-
-	-- reação instantânea: sem espera nenhuma
-	Workspace.DescendantAdded:Connect(function(descendant)
-		if tpAutogunAtivo and (descendant.Name == "GunDrop" or descendant.Name == "SheriffGun") then
-			if not descendant:IsDescendantOf(Pessoas) then
-				task.spawn(executarTpArma, descendant)
-			end
-		end
-	end)
-
-	-- backup: caça a arma a cada 0.05s caso o evento não dispare
-	task.spawn(function()
-		while true do
-			task.wait(0.02)
-			if bloqueadoPorMorte and os.clock() - ultimaChecagemRodada > 0.5 then
-				ultimaChecagemRodada = os.clock()
-				if buscarArmaExistente() then
-					semArmaDesde = nil
-				else
-					semArmaDesde = semArmaDesde or os.clock()
-					if os.clock() - semArmaDesde > 2 then
-						bloqueadoPorMorte = false
-						semArmaDesde = nil
-					end
-				end
-			end
-			if tpAutogunAtivo and not pegandoArma and podePegarArma() then
-				local arma = buscarArmaExistente()
-				if arma then executarTpArma(arma) end
-			end
-		end
-	end)
-end
-
 -- FOV AIMBOT
 local fovCircle = Drawing.new("Circle")
 fovCircle.Visible = false
@@ -1104,15 +893,141 @@ do
 	end)
 end
 
-tpAutogunBtn.MouseButton1Click:Connect(function()
-	tpAutogunAtivo = not tpAutogunAtivo
-	tpAutogunBtn.Text = tpAutogunAtivo and "TP Autogun: ON" or "TP Autogun: OFF"
-	tpAutogunBtn.BackgroundColor3 = tpAutogunAtivo and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
-	if tpAutogunAtivo then
-		local arma = buscarArmaExistente()
-		if arma then executarTpArma(arma) end
+-- TP AUTOGUN (novo)
+do
+	local RAIO_LOBBY = 150 -- studs ao redor do lobby onde NÃO pega
+	local busy = false
+	local sessaoGun = 0
+	local bloqueadoPorMorte = false -- morreu na rodada: não pega arma até a rodada acabar
+	local semArmaDesde = nil
+
+	local function getRoot()
+		local char = p.Character
+		return char and char:FindFirstChild("HumanoidRootPart")
 	end
-end)
+
+	local function hasTool(name)
+		local char = p.Character
+		local bp = p:FindFirstChildOfClass("Backpack")
+		return (char and char:FindFirstChild(name) ~= nil)
+			or (bp and bp:FindFirstChild(name) ~= nil)
+			or false
+	end
+
+	-- lobby = perto da coordenada do lobby OU chão embaixo dos pés é de algo chamado "lobby"
+	local function noLobby(root)
+		if (root.Position - COORDENADA_LOBBY).Magnitude < RAIO_LOBBY then return true end
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { p.Character }
+		local r = Workspace:Raycast(root.Position, Vector3.new(0, -30, 0), params)
+		local a = r and r.Instance
+		while a and a ~= Workspace do
+			if a.Name:lower():find("lobby") then return true end
+			a = a.Parent
+		end
+		return false
+	end
+
+	local function observarMorte(char)
+		local h = char:WaitForChild("Humanoid", 5)
+		if h then
+			h.Died:Connect(function()
+				bloqueadoPorMorte = true
+			end)
+		end
+	end
+	if p.Character then task.spawn(observarMorte, p.Character) end
+	p.CharacterAdded:Connect(function(char)
+		task.spawn(observarMorte, char)
+	end)
+
+	local function grab(gun, minha)
+		if busy or not gun.Parent then return end
+		-- murderer ou quem já tem a arma não precisa
+		if hasTool("Gun") or hasTool("Knife") then return end
+
+		local root = getRoot()
+		if not root or noLobby(root) then return end
+
+		busy = true
+		local back = root.CFrame
+		local started = os.clock()
+
+		while getgenv().MilkGun
+			and sessaoGun == minha
+			and not bloqueadoPorMorte
+			and gun.Parent
+			and not hasTool("Gun")
+			and os.clock() - started < 5 do
+			root = getRoot()
+			if not root then break end
+
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.CFrame = gun.CFrame
+
+			if firetouchinterest then
+				pcall(function()
+					firetouchinterest(root, gun, 0)
+					firetouchinterest(root, gun, 1)
+				end)
+			end
+			task.wait(0.1)
+		end
+
+		root = getRoot()
+		if root and not bloqueadoPorMorte then
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.CFrame = back
+		end
+		busy = false
+	end
+
+	local function iniciarLoop()
+		sessaoGun += 1
+		local minha = sessaoGun
+		task.spawn(function()
+			while getgenv().MilkGun and sessaoGun == minha do
+				task.wait(0.5)
+				local gun = Workspace:FindFirstChild("GunDrop", true)
+				if bloqueadoPorMorte then
+					-- libera de novo quando a rodada acaba (sem arma caída por 2s)
+					if gun then
+						semArmaDesde = nil
+					else
+						semArmaDesde = semArmaDesde or os.clock()
+						if os.clock() - semArmaDesde > 2 then
+							bloqueadoPorMorte = false
+							semArmaDesde = nil
+						end
+					end
+				elseif gun and gun:IsA("BasePart") then
+					grab(gun, minha)
+				end
+			end
+		end)
+	end
+
+	-- executar o hub de novo derruba o loop antigo
+	getgenv().MilkGun = false
+
+	getgenv().MilkGunSet = function(v)
+		v = v and true or false
+		getgenv().MilkGun = v
+		tpAutogunAtivo = v
+		tpAutogunBtn.Text = v and "TP Autogun: ON" or "TP Autogun: OFF"
+		tpAutogunBtn.BackgroundColor3 = v and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
+		if v then
+			iniciarLoop()
+		else
+			sessaoGun += 1
+		end
+	end
+
+	tpAutogunBtn.MouseButton1Click:Connect(function()
+		getgenv().MilkGunSet(not getgenv().MilkGun)
+	end)
+end
 
 espArmaBtn.MouseButton1Click:Connect(function()
 	mm2EspArmaAtivo = not mm2EspArmaAtivo
@@ -1992,12 +1907,8 @@ local P2 = [==[
 		visual(autoKillAllMurderBtn, "Auto Kill All Murder", v)
 	end
 	local function setTpAutogun(v)
-		tpAutogunAtivo = v
-		visual(tpAutogunBtn, "TP Autogun", v)
-		if v then
-			local arma = buscarArmaExistente()
-			if arma then executarTpArma(arma) end
-		end
+		local ligar = getgenv().MilkGunSet
+		if ligar then ligar(v) end
 	end
 
 	criarRotulo("--- BOTÕES NA TELA: XERIFE ---", 382)
