@@ -1,11 +1,11 @@
--- xX_Xx Hub v141 - PARTE 1/2: execute ESTA primeiro. Nada aparece na tela.
+-- xX_Xx Hub v142 - PARTE 1/2: execute ESTA primeiro. Nada aparece na tela.
 -- Depois execute a PARTE 2.
 getgenv().HUB_P1 = [==[
 if not game:IsLoaded() then game.Loaded:Wait() end
 
 -- ==================== SISTEMA DE KEY (PRIMEIRO) ====================
 local KEY_CORRETA = "157"
-local VERSAO_HUB = "v141" -- Mude aqui para v142, v143... a cada update
+local VERSAO_HUB = "v142" -- Mude aqui para v143, v144... a cada update
 local p = game.Players.LocalPlayer
 local PlayerGui = p:WaitForChild("PlayerGui")
 getgenv().MilkHubGen = (getgenv().MilkHubGen or 0) + 1
@@ -1980,7 +1980,7 @@ xpcall(function()
 			if detectarPapelMM2(p) ~= "Murderer" then continue end
 ]==]
 print("[xX_Xx Hub] Parte 1 carregada. Agora execute a Parte 2.")
--- xX_Xx Hub v141 - PARTE 2/2: execute DEPOIS da Parte 1.
+-- xX_Xx Hub v142 - PARTE 2/2: execute DEPOIS da Parte 1.
 local P1 = getgenv().HUB_P1
 if type(P1) ~= "string" then
 	warn("[xX_Xx Hub] Execute a PARTE 1 primeiro.")
@@ -2468,56 +2468,136 @@ end)
 
 -- ==================== ROBLOX EGOR + FAKE LAG + FLOAT LAG - ABA JOGADOR (NOVO) ====================
 xpcall(function()
-	local PASSO = 2         -- studs por teleporte ao andar (Fake Lag)
-	local INTERVALO = 0.15  -- segundos entre os teleportes (Fake Lag)
-	local ALTURA_PULO = 4   -- studs do sobe e desce quando está no ar (Fake Lag)
-	local VEL_CIMA = 25     -- studs/s subindo (Float Lag)
-	local VEL_LADO = 20     -- studs/s para o lado (Float Lag)
-	local GRAUS_SEG = 720   -- graus/s girando (Float Lag)
+	-- Roblox Egor: anda devagar, mas com a animação de corrida acelerada
+	local EGOR_WALKSPEED = 3
+	local EGOR_ANIM_ID = "rbxassetid://913376220"
+	local EGOR_ANIM_VEL = 6
 
-	local egorBtn = criarBtn(abaJogador, "Roblox Egor", UDim2.new(0, 0, 0, 590))
+	-- Fake Lag: anda mais rápido (sem teleporte) e sobe/desce no ar
+	local VEL_EXTRA = 24        -- studs/s a mais ao andar
+	local INTERVALO_PULO = 0.15 -- segundos entre cada sobe/desce no ar
+	local ALTURA_PULO = 4       -- studs do sobe/desce no ar
+
+	-- Float Lag: espiral 🌀 (gira na diagonal enquanto sobe e vai pro lado)
+	local VEL_CIMA = 25
+	local VEL_LADO = 20
+	local GRAUS_SEG = 900        -- giro do boneco no eixo diagonal
+	local ESPIRAL_GRAUS_SEG = 360 -- volta da espiral em torno da trajetória
+	local RAIO_ESPIRAL = 3       -- studs de raio da espiral
+	local EIXO_DIAGONAL = Vector3.new(1, 1, 0).Unit
+
+	local egorBtn = criarBtn(abaJogador, "Roblox Egor: OFF", UDim2.new(0, 0, 0, 590))
 	local fakeLagBtn = criarBtn(abaJogador, "Fake Lag: OFF", UDim2.new(0, 0, 0, 625))
 	local floatLagBtn = criarBtn(abaJogador, "Float Lag: OFF", UDim2.new(0, 0, 0, 660))
 
-	-- ===== ROBLOX EGOR (script remoto do ScriptBlox, não verificado) =====
-	egorBtn.MouseButton1Click:Connect(function()
-		task.spawn(function()
-			egorBtn.Text = "Roblox Egor: carregando..."
-			local ok, erro = pcall(function()
-				loadstring(game:HttpGet("https://scriptblox.com/raw/Universal-Script-Roblox-Egor-47272"))()
-			end)
-			if not ok then
-				warn("[xX_Xx Hub] Roblox Egor: " .. tostring(erro))
+	-- ===== ROBLOX EGOR =====
+	local egorAtivo = false
+	local egorTrack = nil
+	local egorPronto = 0
+	local egorSpeedOriginal = nil
+
+	local function pararEgorAnim()
+		if egorTrack then
+			pcall(function() egorTrack:Stop() end)
+			pcall(function() egorTrack:Destroy() end)
+			egorTrack = nil
+		end
+	end
+
+	local function prepararEgorAnim(h)
+		pararEgorAnim()
+		local ok = pcall(function()
+			local animator = h:FindFirstChildWhichIsA("Animator")
+			if not animator then
+				animator = Instance.new("Animator")
+				animator.Parent = h
 			end
-			egorBtn.Text = ok and "Roblox Egor: executado!" or "Roblox Egor: erro"
-			task.delay(2, function()
-				egorBtn.Text = "Roblox Egor"
-			end)
+			local anim = Instance.new("Animation")
+			anim.AnimationId = EGOR_ANIM_ID
+			egorTrack = animator:LoadAnimation(anim)
+			egorTrack.Priority = Enum.AnimationPriority.Movement
 		end)
+		if not ok then
+			egorTrack = nil
+			egorPronto = os.clock() + 1 -- falhou: tenta de novo daqui a 1s
+		end
+	end
+
+	egorBtn.MouseButton1Click:Connect(function()
+		egorAtivo = not egorAtivo
+		local char = p.Character
+		local h = char and char:FindFirstChildOfClass("Humanoid")
+		if egorAtivo then
+			egorSpeedOriginal = (h and h.WalkSpeed ~= EGOR_WALKSPEED) and h.WalkSpeed or 16
+			egorPronto = 0
+		else
+			pararEgorAnim()
+			if h then h.WalkSpeed = egorSpeedOriginal or 16 end
+		end
+		egorBtn.Text = egorAtivo and "Roblox Egor: ON" or "Roblox Egor: OFF"
+		egorBtn.BackgroundColor3 = egorAtivo and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
+	end)
+
+	RunService.RenderStepped:Connect(function()
+		if not egorAtivo then return end
+		local char = p.Character
+		local h = char and char:FindFirstChildOfClass("Humanoid")
+		if not h or h.Health <= 0 then return end
+
+		if h.WalkSpeed ~= EGOR_WALKSPEED then h.WalkSpeed = EGOR_WALKSPEED end
+		if os.clock() < egorPronto then return end
+
+		if not egorTrack then
+			prepararEgorAnim(h)
+			if not egorTrack then return end
+		end
+
+		-- a animação só roda enquanto está andando
+		if h.MoveDirection.Magnitude > 0 then
+			if not egorTrack.IsPlaying then
+				egorTrack:Play()
+				egorTrack:AdjustSpeed(EGOR_ANIM_VEL)
+			end
+		elseif egorTrack.IsPlaying then
+			egorTrack:Stop()
+		end
 	end)
 
 	-- ===== FAKE LAG + FLOAT LAG =====
 	local fakeLagAtivo = false
-	local acumulado = 0
+	local acumuladoPulo = 0
 	local noTopo = false -- no ar: true = está ALTURA_PULO acima de onde estava
 
 	local floatLagAtivo = false
 	local ladoDir = Vector3.new(1, 0, 0)
-	local autoRotateOriginal = nil
+	local centro = Vector3.zero
+	local fase = 0
+	local anguloSpin = 0
+	local platOriginal = nil
+
+	local function atualizarBotaoFloat()
+		floatLagBtn.Text = floatLagAtivo and "Float Lag: ON" or "Float Lag: OFF"
+		floatLagBtn.BackgroundColor3 = floatLagAtivo and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
+	end
 
 	local function desligarFloatLag()
 		floatLagAtivo = false
 		local char = p.Character
 		local h = char and char:FindFirstChildOfClass("Humanoid")
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
-		if h and autoRotateOriginal ~= nil then h.AutoRotate = autoRotateOriginal end
-		autoRotateOriginal = nil
-		if hrp then hrp.AssemblyLinearVelocity = Vector3.zero end
+		if h and platOriginal ~= nil then h.PlatformStand = platOriginal end
+		platOriginal = nil
+		if hrp then
+			-- volta em pé, parado, onde parou
+			hrp.CFrame = CFrame.new(hrp.Position)
+			hrp.AssemblyLinearVelocity = Vector3.zero
+			hrp.AssemblyAngularVelocity = Vector3.zero
+		end
 	end
 
 	fakeLagBtn.MouseButton1Click:Connect(function()
 		fakeLagAtivo = not fakeLagAtivo
-		acumulado = 0
+		acumuladoPulo = 0
 		noTopo = false
 		fakeLagBtn.Text = fakeLagAtivo and "Fake Lag: ON" or "Fake Lag: OFF"
 		fakeLagBtn.BackgroundColor3 = fakeLagAtivo and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
@@ -2527,17 +2607,22 @@ xpcall(function()
 		if floatLagAtivo then
 			desligarFloatLag()
 		else
-			-- "para o lado" = direita da câmera no momento em que liga (trajetória diagonal reta)
+			local char = p.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			if not hrp then return end
+			-- "para o lado" = direita da câmera no momento em que liga
 			local cam = Workspace.CurrentCamera
 			if cam then
 				local r = cam.CFrame.RightVector
 				local plano = Vector3.new(r.X, 0, r.Z)
 				if plano.Magnitude > 0.01 then ladoDir = plano.Unit end
 			end
+			centro = hrp.Position
+			fase = 0
+			anguloSpin = 0
 			floatLagAtivo = true
 		end
-		floatLagBtn.Text = floatLagAtivo and "Float Lag: ON" or "Float Lag: OFF"
-		floatLagBtn.BackgroundColor3 = floatLagAtivo and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
+		atualizarBotaoFloat()
 	end)
 
 	RunService.Heartbeat:Connect(function(dt)
@@ -2548,38 +2633,59 @@ xpcall(function()
 		local h = char and char:FindFirstChildOfClass("Humanoid")
 		if not hrp or not h or h.Health <= 0 then return end
 
-		-- Fake Lag: teleportes curtos na direção em que anda; no ar, sobe e desce
+		-- Fake Lag: anda mais rápido (suave, sem teleporte); no ar, sobe e desce
 		if fakeLagAtivo then
-			acumulado += dt
-			if acumulado >= INTERVALO then
-				acumulado = 0
-				if h.MoveDirection.Magnitude > 0 then
-					hrp.CFrame = hrp.CFrame + h.MoveDirection.Unit * PASSO
-				end
-				if h.FloorMaterial == Enum.Material.Air then
+			if h.MoveDirection.Magnitude > 0 then
+				hrp.CFrame = hrp.CFrame + h.MoveDirection.Unit * (VEL_EXTRA * dt)
+			end
+			if h.FloorMaterial == Enum.Material.Air then
+				acumuladoPulo += dt
+				if acumuladoPulo >= INTERVALO_PULO then
+					acumuladoPulo = 0
 					hrp.CFrame = hrp.CFrame + Vector3.new(0, noTopo and -ALTURA_PULO or ALTURA_PULO, 0)
 					noTopo = not noTopo
-				else
-					noTopo = false
 				end
+			else
+				acumuladoPulo = 0
+				noTopo = false
 			end
 		end
 
-		-- Float Lag: gira e sobe para cima e para o lado ao mesmo tempo
+		-- Float Lag 🌀: gira inclinado (eixo diagonal) numa espiral que sobe e vai pro lado
 		if floatLagAtivo then
-			if autoRotateOriginal == nil then
-				autoRotateOriginal = h.AutoRotate
+			if platOriginal == nil then
+				platOriginal = h.PlatformStand
 			end
-			h.AutoRotate = false
-			local delta = (Vector3.new(0, VEL_CIMA, 0) + ladoDir * VEL_LADO) * dt
-			hrp.CFrame = (hrp.CFrame + delta) * CFrame.Angles(0, math.rad(GRAUS_SEG * dt), 0)
+			h.PlatformStand = true -- o Humanoid não briga com o giro inclinado
+
+			local deriva = Vector3.new(0, VEL_CIMA, 0) + ladoDir * VEL_LADO
+			centro = centro + deriva * dt
+			fase += math.rad(ESPIRAL_GRAUS_SEG) * dt
+			anguloSpin += math.rad(GRAUS_SEG) * dt
+
+			-- dois eixos perpendiculares à trajetória, pra desenhar a espiral em volta dela
+			local d = deriva.Unit
+			local p1 = d:Cross(Vector3.yAxis)
+			if p1.Magnitude < 0.01 then p1 = d:Cross(Vector3.xAxis) end
+			p1 = p1.Unit
+			local p2 = d:Cross(p1).Unit
+			local pos = centro + (p1 * math.cos(fase) + p2 * math.sin(fase)) * RAIO_ESPIRAL
+
+			hrp.CFrame = CFrame.new(pos) * CFrame.fromAxisAngle(EIXO_DIAGONAL, anguloSpin)
 			hrp.AssemblyLinearVelocity = Vector3.zero
+			hrp.AssemblyAngularVelocity = Vector3.zero
 		end
 	end)
 
 	p.CharacterAdded:Connect(function()
 		noTopo = false
-		autoRotateOriginal = nil
+		platOriginal = nil
+		egorTrack = nil
+		egorPronto = os.clock() + 0.5 -- espera o novo personagem carregar o Animator
+		if floatLagAtivo then
+			floatLagAtivo = false
+			atualizarBotaoFloat()
+		end
 	end)
 end, function(erro)
 	warn("[xX_Xx Hub] erro em Egor/Fake Lag/Float Lag: " .. tostring(erro))
