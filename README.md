@@ -1,11 +1,11 @@
--- xX_Xx Hub v140 - PARTE 1/2: execute ESTA primeiro. Nada aparece na tela.
+-- xX_Xx Hub v141 - PARTE 1/2: execute ESTA primeiro. Nada aparece na tela.
 -- Depois execute a PARTE 2.
 getgenv().HUB_P1 = [==[
 if not game:IsLoaded() then game.Loaded:Wait() end
 
 -- ==================== SISTEMA DE KEY (PRIMEIRO) ====================
 local KEY_CORRETA = "157"
-local VERSAO_HUB = "v140" -- Mude aqui para v141, v142... a cada update
+local VERSAO_HUB = "v141" -- Mude aqui para v142, v143... a cada update
 local p = game.Players.LocalPlayer
 local PlayerGui = p:WaitForChild("PlayerGui")
 getgenv().MilkHubGen = (getgenv().MilkHubGen or 0) + 1
@@ -346,8 +346,6 @@ local corPainelAtual = Color3.fromRGB(255, 0, 0)
 local espectandoAtivo = false
 local aimbotAtivo = false
 local aimbotParteAlvo = "Head"
-local walkFlingAtivado = false
-local conexaoWalkFling = nil
 local teclaAtalho = nil
 local aguardandoTecla = false
 local temaAtual = "padrao"
@@ -1982,7 +1980,7 @@ xpcall(function()
 			if detectarPapelMM2(p) ~= "Murderer" then continue end
 ]==]
 print("[xX_Xx Hub] Parte 1 carregada. Agora execute a Parte 2.")
--- xX_Xx Hub v140 - PARTE 2/2: execute DEPOIS da Parte 1.
+-- xX_Xx Hub v141 - PARTE 2/2: execute DEPOIS da Parte 1.
 local P1 = getgenv().HUB_P1
 if type(P1) ~= "string" then
 	warn("[xX_Xx Hub] Execute a PARTE 1 primeiro.")
@@ -2468,6 +2466,125 @@ end, function(erro)
 	warn("[xX_Xx Hub] erro em Float/Gravidade: " .. tostring(erro))
 end)
 
+-- ==================== ROBLOX EGOR + FAKE LAG + FLOAT LAG - ABA JOGADOR (NOVO) ====================
+xpcall(function()
+	local PASSO = 2         -- studs por teleporte ao andar (Fake Lag)
+	local INTERVALO = 0.15  -- segundos entre os teleportes (Fake Lag)
+	local ALTURA_PULO = 4   -- studs do sobe e desce quando está no ar (Fake Lag)
+	local VEL_CIMA = 25     -- studs/s subindo (Float Lag)
+	local VEL_LADO = 20     -- studs/s para o lado (Float Lag)
+	local GRAUS_SEG = 720   -- graus/s girando (Float Lag)
+
+	local egorBtn = criarBtn(abaJogador, "Roblox Egor", UDim2.new(0, 0, 0, 590))
+	local fakeLagBtn = criarBtn(abaJogador, "Fake Lag: OFF", UDim2.new(0, 0, 0, 625))
+	local floatLagBtn = criarBtn(abaJogador, "Float Lag: OFF", UDim2.new(0, 0, 0, 660))
+
+	-- ===== ROBLOX EGOR (script remoto do ScriptBlox, não verificado) =====
+	egorBtn.MouseButton1Click:Connect(function()
+		task.spawn(function()
+			egorBtn.Text = "Roblox Egor: carregando..."
+			local ok, erro = pcall(function()
+				loadstring(game:HttpGet("https://scriptblox.com/raw/Universal-Script-Roblox-Egor-47272"))()
+			end)
+			if not ok then
+				warn("[xX_Xx Hub] Roblox Egor: " .. tostring(erro))
+			end
+			egorBtn.Text = ok and "Roblox Egor: executado!" or "Roblox Egor: erro"
+			task.delay(2, function()
+				egorBtn.Text = "Roblox Egor"
+			end)
+		end)
+	end)
+
+	-- ===== FAKE LAG + FLOAT LAG =====
+	local fakeLagAtivo = false
+	local acumulado = 0
+	local noTopo = false -- no ar: true = está ALTURA_PULO acima de onde estava
+
+	local floatLagAtivo = false
+	local ladoDir = Vector3.new(1, 0, 0)
+	local autoRotateOriginal = nil
+
+	local function desligarFloatLag()
+		floatLagAtivo = false
+		local char = p.Character
+		local h = char and char:FindFirstChildOfClass("Humanoid")
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if h and autoRotateOriginal ~= nil then h.AutoRotate = autoRotateOriginal end
+		autoRotateOriginal = nil
+		if hrp then hrp.AssemblyLinearVelocity = Vector3.zero end
+	end
+
+	fakeLagBtn.MouseButton1Click:Connect(function()
+		fakeLagAtivo = not fakeLagAtivo
+		acumulado = 0
+		noTopo = false
+		fakeLagBtn.Text = fakeLagAtivo and "Fake Lag: ON" or "Fake Lag: OFF"
+		fakeLagBtn.BackgroundColor3 = fakeLagAtivo and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
+	end)
+
+	floatLagBtn.MouseButton1Click:Connect(function()
+		if floatLagAtivo then
+			desligarFloatLag()
+		else
+			-- "para o lado" = direita da câmera no momento em que liga (trajetória diagonal reta)
+			local cam = Workspace.CurrentCamera
+			if cam then
+				local r = cam.CFrame.RightVector
+				local plano = Vector3.new(r.X, 0, r.Z)
+				if plano.Magnitude > 0.01 then ladoDir = plano.Unit end
+			end
+			floatLagAtivo = true
+		end
+		floatLagBtn.Text = floatLagAtivo and "Float Lag: ON" or "Float Lag: OFF"
+		floatLagBtn.BackgroundColor3 = floatLagAtivo and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
+	end)
+
+	RunService.Heartbeat:Connect(function(dt)
+		if not fakeLagAtivo and not floatLagAtivo then return end
+
+		local char = p.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local h = char and char:FindFirstChildOfClass("Humanoid")
+		if not hrp or not h or h.Health <= 0 then return end
+
+		-- Fake Lag: teleportes curtos na direção em que anda; no ar, sobe e desce
+		if fakeLagAtivo then
+			acumulado += dt
+			if acumulado >= INTERVALO then
+				acumulado = 0
+				if h.MoveDirection.Magnitude > 0 then
+					hrp.CFrame = hrp.CFrame + h.MoveDirection.Unit * PASSO
+				end
+				if h.FloorMaterial == Enum.Material.Air then
+					hrp.CFrame = hrp.CFrame + Vector3.new(0, noTopo and -ALTURA_PULO or ALTURA_PULO, 0)
+					noTopo = not noTopo
+				else
+					noTopo = false
+				end
+			end
+		end
+
+		-- Float Lag: gira e sobe para cima e para o lado ao mesmo tempo
+		if floatLagAtivo then
+			if autoRotateOriginal == nil then
+				autoRotateOriginal = h.AutoRotate
+			end
+			h.AutoRotate = false
+			local delta = (Vector3.new(0, VEL_CIMA, 0) + ladoDir * VEL_LADO) * dt
+			hrp.CFrame = (hrp.CFrame + delta) * CFrame.Angles(0, math.rad(GRAUS_SEG * dt), 0)
+			hrp.AssemblyLinearVelocity = Vector3.zero
+		end
+	end)
+
+	p.CharacterAdded:Connect(function()
+		noTopo = false
+		autoRotateOriginal = nil
+	end)
+end, function(erro)
+	warn("[xX_Xx Hub] erro em Egor/Fake Lag/Float Lag: " .. tostring(erro))
+end)
+
 -- ==================== ESP LINE POR PAPEL - ABA MM2 (NOVO) ====================
 xpcall(function()
 	local ativo = false
@@ -2937,14 +3054,13 @@ local travarServeBtn = criarBtn(abaScripts, "Cuidado vc vai ser lagado☢️: OF
 local transMapBtn = criarBtn(abaScripts, "Transparência: OFF", UDim2.new(0, 0, 0, 160))
 local clickTpBtn = criarBtn(abaScripts, "Click TP (Tool)", UDim2.new(0, 0, 0, 192))
 local seletorAlvoBtn = criarBtn(abaScripts, "Seletor (Tool)", UDim2.new(0, 0, 0, 224))
-local walkFlingBtn = criarBtn(abaScripts, "WalkFling: OFF", UDim2.new(0, 0, 0, 256))
-local c00lkiddThemeBtn = criarBtn(abaScripts, "c00lkidd Fake: OFF", UDim2.new(0, 0, 0, 288))
+local c00lkiddThemeBtn = criarBtn(abaScripts, "c00lkidd Fake: OFF", UDim2.new(0, 0, 0, 256))
 
-local allItensBtn = criarBtn(abaScripts, "All Itens", UDim2.new(0, 0, 0, 320))
+local allItensBtn = criarBtn(abaScripts, "All Itens", UDim2.new(0, 0, 0, 288))
 allItensBtn.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
 allItensBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 
-local excluir = criarBtn(abaScripts, "Excluir Painel", UDim2.new(0, 0, 0, 352))
+local excluir = criarBtn(abaScripts, "Excluir Painel", UDim2.new(0, 0, 0, 320))
 excluir.BackgroundColor3 = Color3.fromRGB(120, 20, 20)
 
 task.spawn(function()
@@ -2968,31 +3084,6 @@ end
 
 fechar.MouseButton1Click:Connect(function()
 	f.Visible = false
-end)
-
-walkFlingBtn.MouseButton1Click:Connect(function()
-	walkFlingAtivado = not walkFlingAtivado
-	walkFlingBtn.Text = walkFlingAtivado and "WalkFling: ON" or "WalkFling: OFF"
-	walkFlingBtn.BackgroundColor3 = walkFlingAtivado and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
-	if walkFlingAtivado then
-		noclipAtivo = true
-		noclipBtn.Text = "Noclip: ON"
-		noclipBtn.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
-		local hrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-		if hrp then
-			conexaoWalkFling = hrp.Touched:Connect(function(hit)
-				if walkFlingAtivado and hit.Parent and hit.Parent:FindFirstChild("Humanoid") and hit.Parent.Name ~= p.Name then
-					local jogadorAlvo = Pessoas:GetPlayerFromCharacter(hit.Parent)
-					if jogadorAlvo then FlingNoAlvo(jogadorAlvo) end
-				end
-			end)
-		end
-	else
-		if conexaoWalkFling then
-			conexaoWalkFling:Disconnect()
-			conexaoWalkFling = nil
-		end
-	end
 end)
 
 local function aplicarHitboxDireta()
