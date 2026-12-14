@@ -1,11 +1,11 @@
--- xX_Xx Hub v142 - PARTE 1/2: execute ESTA primeiro. Nada aparece na tela.
+-- xX_Xx Hub v143 - PARTE 1/2: execute ESTA primeiro. Nada aparece na tela.
 -- Depois execute a PARTE 2.
 getgenv().HUB_P1 = [==[
 if not game:IsLoaded() then game.Loaded:Wait() end
 
 -- ==================== SISTEMA DE KEY (PRIMEIRO) ====================
 local KEY_CORRETA = "157"
-local VERSAO_HUB = "v142" -- Mude aqui para v143, v144... a cada update
+local VERSAO_HUB = "v143" -- Mude aqui para v144, v145... a cada update
 local p = game.Players.LocalPlayer
 local PlayerGui = p:WaitForChild("PlayerGui")
 getgenv().MilkHubGen = (getgenv().MilkHubGen or 0) + 1
@@ -1980,7 +1980,7 @@ xpcall(function()
 			if detectarPapelMM2(p) ~= "Murderer" then continue end
 ]==]
 print("[xX_Xx Hub] Parte 1 carregada. Agora execute a Parte 2.")
--- xX_Xx Hub v142 - PARTE 2/2: execute DEPOIS da Parte 1.
+-- xX_Xx Hub v143 - PARTE 2/2: execute DEPOIS da Parte 1.
 local P1 = getgenv().HUB_P1
 if type(P1) ~= "string" then
 	warn("[xX_Xx Hub] Execute a PARTE 1 primeiro.")
@@ -2473,8 +2473,9 @@ xpcall(function()
 	local EGOR_ANIM_ID = "rbxassetid://913376220"
 	local EGOR_ANIM_VEL = 6
 
-	-- Fake Lag: anda mais rápido (sem teleporte) e sobe/desce no ar
-	local VEL_EXTRA = 24        -- studs/s a mais ao andar
+	-- Fake Lag: pulos curtos pra frente 4x por segundo (medido no seu vídeo: ~0,26s entre pulos)
+	local INTERVALO_LAG = 0.26  -- segundos entre cada pulo pra frente
+	local PASSO_LAG = 4         -- studs de cada pulo pra frente
 	local INTERVALO_PULO = 0.15 -- segundos entre cada sobe/desce no ar
 	local ALTURA_PULO = 4       -- studs do sobe/desce no ar
 
@@ -2566,6 +2567,7 @@ xpcall(function()
 	-- ===== FAKE LAG + FLOAT LAG =====
 	local fakeLagAtivo = false
 	local acumuladoPulo = 0
+	local acumuladoLag = 0
 	local noTopo = false -- no ar: true = está ALTURA_PULO acima de onde estava
 
 	local floatLagAtivo = false
@@ -2598,6 +2600,7 @@ xpcall(function()
 	fakeLagBtn.MouseButton1Click:Connect(function()
 		fakeLagAtivo = not fakeLagAtivo
 		acumuladoPulo = 0
+		acumuladoLag = 0
 		noTopo = false
 		fakeLagBtn.Text = fakeLagAtivo and "Fake Lag: ON" or "Fake Lag: OFF"
 		fakeLagBtn.BackgroundColor3 = fakeLagAtivo and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
@@ -2633,10 +2636,14 @@ xpcall(function()
 		local h = char and char:FindFirstChildOfClass("Humanoid")
 		if not hrp or not h or h.Health <= 0 then return end
 
-		-- Fake Lag: anda mais rápido (suave, sem teleporte); no ar, sobe e desce
+		-- Fake Lag: enquanto anda, dá um pulo curto pra frente a cada INTERVALO_LAG; no ar, sobe e desce
 		if fakeLagAtivo then
-			if h.MoveDirection.Magnitude > 0 then
-				hrp.CFrame = hrp.CFrame + h.MoveDirection.Unit * (VEL_EXTRA * dt)
+			acumuladoLag += dt
+			if acumuladoLag >= INTERVALO_LAG then
+				acumuladoLag = 0
+				if h.MoveDirection.Magnitude > 0 then
+					hrp.CFrame = hrp.CFrame + h.MoveDirection.Unit * PASSO_LAG
+				end
 			end
 			if h.FloorMaterial == Enum.Material.Air then
 				acumuladoPulo += dt
