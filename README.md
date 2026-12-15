@@ -1,11 +1,11 @@
--- xX_Xx Hub v144 - PARTE 1/2: execute ESTA primeiro. Nada aparece na tela.
+-- xX_Xx Hub v145 - PARTE 1/2: execute ESTA primeiro. Nada aparece na tela.
 -- Depois execute a PARTE 2.
 getgenv().HUB_P1 = [==[
 if not game:IsLoaded() then game.Loaded:Wait() end
 
 -- ==================== SISTEMA DE KEY (PRIMEIRO) ====================
 local KEY_CORRETA = "157"
-local VERSAO_HUB = "v144" -- Mude aqui para v145, v146... a cada update
+local VERSAO_HUB = "v145" -- Mude aqui para v146, v147... a cada update
 local p = game.Players.LocalPlayer
 local PlayerGui = p:WaitForChild("PlayerGui")
 getgenv().MilkHubGen = (getgenv().MilkHubGen or 0) + 1
@@ -1980,7 +1980,7 @@ xpcall(function()
 			if detectarPapelMM2(p) ~= "Murderer" then continue end
 ]==]
 print("[xX_Xx Hub] Parte 1 carregada. Agora execute a Parte 2.")
--- xX_Xx Hub v144 - PARTE 2/2: execute DEPOIS da Parte 1.
+-- xX_Xx Hub v145 - PARTE 2/2: execute DEPOIS da Parte 1.
 local P1 = getgenv().HUB_P1
 if type(P1) ~= "string" then
 	warn("[xX_Xx Hub] Execute a PARTE 1 primeiro.")
@@ -2474,12 +2474,12 @@ xpcall(function()
 	local EGOR_ANIM_VEL = 6
 
 	-- Fake Lag: anda um instante, CONGELA o boneco e depois teleporta pra frente
-	-- (ciclo de ~0,27s, o mesmo ritmo medido no seu vídeo)
+	-- (congela 0,5s e teleporta; o ritmo original medido no vídeo era ~0,27s por ciclo)
 	local T_ANDANDO = 0.05        -- segundos andando normal entre um congelamento e outro
-	local T_CONGELA_ANDAR = 0.22 -- segundos congelado antes de teleportar pra frente
-	local PASSO_TP = 6           -- studs que teleporta pra frente
+	local T_CONGELA_ANDAR = 0.5  -- segundos congelado antes de teleportar pra frente
+	local PASSO_TP = 12          -- studs que teleporta pra frente (sobe junto com o tempo congelado, pra manter a velocidade média)
 	-- Pular travado: ao pular, congela o boneco no ar e teleporta pra cima
-	local T_CONGELA_PULO = 0.25   -- segundos congelado no ar
+	local T_CONGELA_PULO = 0.5    -- segundos congelado no ar
 	local ALTURA_TP = 6          -- studs que teleporta pra cima
 
 	-- Float Lag: espiral 🌀 (gira na diagonal enquanto sobe e vai pro lado)
