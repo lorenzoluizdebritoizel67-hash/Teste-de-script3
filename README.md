@@ -1,11 +1,11 @@
--- xX_Xx Hub v143 - PARTE 1/2: execute ESTA primeiro. Nada aparece na tela.
+-- xX_Xx Hub v144 - PARTE 1/2: execute ESTA primeiro. Nada aparece na tela.
 -- Depois execute a PARTE 2.
 getgenv().HUB_P1 = [==[
 if not game:IsLoaded() then game.Loaded:Wait() end
 
 -- ==================== SISTEMA DE KEY (PRIMEIRO) ====================
 local KEY_CORRETA = "157"
-local VERSAO_HUB = "v143" -- Mude aqui para v144, v145... a cada update
+local VERSAO_HUB = "v144" -- Mude aqui para v145, v146... a cada update
 local p = game.Players.LocalPlayer
 local PlayerGui = p:WaitForChild("PlayerGui")
 getgenv().MilkHubGen = (getgenv().MilkHubGen or 0) + 1
@@ -1980,7 +1980,7 @@ xpcall(function()
 			if detectarPapelMM2(p) ~= "Murderer" then continue end
 ]==]
 print("[xX_Xx Hub] Parte 1 carregada. Agora execute a Parte 2.")
--- xX_Xx Hub v143 - PARTE 2/2: execute DEPOIS da Parte 1.
+-- xX_Xx Hub v144 - PARTE 2/2: execute DEPOIS da Parte 1.
 local P1 = getgenv().HUB_P1
 if type(P1) ~= "string" then
 	warn("[xX_Xx Hub] Execute a PARTE 1 primeiro.")
@@ -2473,11 +2473,14 @@ xpcall(function()
 	local EGOR_ANIM_ID = "rbxassetid://913376220"
 	local EGOR_ANIM_VEL = 6
 
-	-- Fake Lag: pulos curtos pra frente 4x por segundo (medido no seu vídeo: ~0,26s entre pulos)
-	local INTERVALO_LAG = 0.26  -- segundos entre cada pulo pra frente
-	local PASSO_LAG = 4         -- studs de cada pulo pra frente
-	local INTERVALO_PULO = 0.15 -- segundos entre cada sobe/desce no ar
-	local ALTURA_PULO = 4       -- studs do sobe/desce no ar
+	-- Fake Lag: anda um instante, CONGELA o boneco e depois teleporta pra frente
+	-- (ciclo de ~0,27s, o mesmo ritmo medido no seu vídeo)
+	local T_ANDANDO = 0.05        -- segundos andando normal entre um congelamento e outro
+	local T_CONGELA_ANDAR = 0.22 -- segundos congelado antes de teleportar pra frente
+	local PASSO_TP = 6           -- studs que teleporta pra frente
+	-- Pular travado: ao pular, congela o boneco no ar e teleporta pra cima
+	local T_CONGELA_PULO = 0.25   -- segundos congelado no ar
+	local ALTURA_TP = 6          -- studs que teleporta pra cima
 
 	-- Float Lag: espiral 🌀 (gira na diagonal enquanto sobe e vai pro lado)
 	local VEL_CIMA = 25
@@ -2566,9 +2569,26 @@ xpcall(function()
 
 	-- ===== FAKE LAG + FLOAT LAG =====
 	local fakeLagAtivo = false
-	local acumuladoPulo = 0
-	local acumuladoLag = 0
-	local noTopo = false -- no ar: true = está ALTURA_PULO acima de onde estava
+	local estadoLag = "livre" -- "livre", "andar" (congelado andando) ou "pulo" (congelado no ar)
+	local tempoLag = 0
+	local congelado = false
+	local puloUsado = false   -- já congelou neste pulo (rearma ao pousar)
+	local dirTP = Vector3.new(0, 0, -1)
+
+	-- congela = ancora a raiz do boneco (a animação continua, ele só não sai do lugar)
+	local function congelar(v)
+		congelado = v
+		local char = p.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hrp then pcall(function() hrp.Anchored = v end) end
+	end
+
+	local function resetarFakeLag()
+		if congelado then congelar(false) end
+		estadoLag = "livre"
+		tempoLag = 0
+		puloUsado = false
+	end
 
 	local floatLagAtivo = false
 	local ladoDir = Vector3.new(1, 0, 0)
@@ -2599,9 +2619,7 @@ xpcall(function()
 
 	fakeLagBtn.MouseButton1Click:Connect(function()
 		fakeLagAtivo = not fakeLagAtivo
-		acumuladoPulo = 0
-		acumuladoLag = 0
-		noTopo = false
+		resetarFakeLag()
 		fakeLagBtn.Text = fakeLagAtivo and "Fake Lag: ON" or "Fake Lag: OFF"
 		fakeLagBtn.BackgroundColor3 = fakeLagAtivo and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
 	end)
@@ -2634,27 +2652,48 @@ xpcall(function()
 		local char = p.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
 		local h = char and char:FindFirstChildOfClass("Humanoid")
-		if not hrp or not h or h.Health <= 0 then return end
+		if not hrp or not h or h.Health <= 0 then
+			if congelado then resetarFakeLag() end -- morreu congelado: solta o boneco
+			return
+		end
 
-		-- Fake Lag: enquanto anda, dá um pulo curto pra frente a cada INTERVALO_LAG; no ar, sobe e desce
+		-- Fake Lag: anda um instante -> CONGELA o boneco -> teleporta pra frente
+		-- Pular travado: ao pular, congela o boneco no ar -> teleporta pra cima
 		if fakeLagAtivo then
-			acumuladoLag += dt
-			if acumuladoLag >= INTERVALO_LAG then
-				acumuladoLag = 0
-				if h.MoveDirection.Magnitude > 0 then
-					hrp.CFrame = hrp.CFrame + h.MoveDirection.Unit * PASSO_LAG
+			local noAr = h.FloorMaterial == Enum.Material.Air
+			if not noAr then puloUsado = false end
+
+			if estadoLag == "livre" then
+				tempoLag += dt
+				if noAr and not puloUsado and h:GetState() == Enum.HumanoidStateType.Jumping then
+					puloUsado = true
+					estadoLag = "pulo"
+					tempoLag = 0
+					congelar(true)
+				elseif not noAr and h.MoveDirection.Magnitude > 0 and tempoLag >= T_ANDANDO then
+					estadoLag = "andar"
+					tempoLag = 0
+					dirTP = h.MoveDirection.Unit
+					congelar(true)
 				end
-			end
-			if h.FloorMaterial == Enum.Material.Air then
-				acumuladoPulo += dt
-				if acumuladoPulo >= INTERVALO_PULO then
-					acumuladoPulo = 0
-					hrp.CFrame = hrp.CFrame + Vector3.new(0, noTopo and -ALTURA_PULO or ALTURA_PULO, 0)
-					noTopo = not noTopo
+			elseif estadoLag == "andar" then
+				tempoLag += dt
+				if h.MoveDirection.Magnitude > 0 then dirTP = h.MoveDirection.Unit end
+				if tempoLag >= T_CONGELA_ANDAR then
+					congelar(false)
+					hrp.CFrame = hrp.CFrame + dirTP * PASSO_TP
+					estadoLag = "livre"
+					tempoLag = 0
 				end
-			else
-				acumuladoPulo = 0
-				noTopo = false
+			else -- "pulo"
+				tempoLag += dt
+				if tempoLag >= T_CONGELA_PULO then
+					congelar(false)
+					hrp.CFrame = hrp.CFrame + Vector3.new(0, ALTURA_TP, 0)
+					hrp.AssemblyLinearVelocity = Vector3.zero
+					estadoLag = "livre"
+					tempoLag = 0
+				end
 			end
 		end
 
@@ -2685,7 +2724,7 @@ xpcall(function()
 	end)
 
 	p.CharacterAdded:Connect(function()
-		noTopo = false
+		resetarFakeLag()
 		platOriginal = nil
 		egorTrack = nil
 		egorPronto = os.clock() + 0.5 -- espera o novo personagem carregar o Animator
