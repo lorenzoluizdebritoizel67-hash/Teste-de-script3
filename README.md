@@ -1,11 +1,11 @@
--- xX_Xx Hub v145 - PARTE 1/2: execute ESTA primeiro. Nada aparece na tela.
+-- xX_Xx Hub v146 - PARTE 1/2: execute ESTA primeiro. Nada aparece na tela.
 -- Depois execute a PARTE 2.
 getgenv().HUB_P1 = [==[
 if not game:IsLoaded() then game.Loaded:Wait() end
 
 -- ==================== SISTEMA DE KEY (PRIMEIRO) ====================
 local KEY_CORRETA = "157"
-local VERSAO_HUB = "v145" -- Mude aqui para v146, v147... a cada update
+local VERSAO_HUB = "v146" -- Mude aqui para v147, v148... a cada update
 local p = game.Players.LocalPlayer
 local PlayerGui = p:WaitForChild("PlayerGui")
 getgenv().MilkHubGen = (getgenv().MilkHubGen or 0) + 1
@@ -1980,7 +1980,7 @@ xpcall(function()
 			if detectarPapelMM2(p) ~= "Murderer" then continue end
 ]==]
 print("[xX_Xx Hub] Parte 1 carregada. Agora execute a Parte 2.")
--- xX_Xx Hub v145 - PARTE 2/2: execute DEPOIS da Parte 1.
+-- xX_Xx Hub v146 - PARTE 2/2: execute DEPOIS da Parte 1.
 local P1 = getgenv().HUB_P1
 if type(P1) ~= "string" then
 	warn("[xX_Xx Hub] Execute a PARTE 1 primeiro.")
@@ -2466,12 +2466,12 @@ end, function(erro)
 	warn("[xX_Xx Hub] erro em Float/Gravidade: " .. tostring(erro))
 end)
 
--- ==================== ROBLOX EGOR + FAKE LAG + FLOAT LAG - ABA JOGADOR (NOVO) ====================
+-- ==================== ROBLOX EGOR + FAKE LAG + FLOAT LAG + FLOAT FAKE - ABA JOGADOR (NOVO) ====================
 xpcall(function()
-	-- Roblox Egor: anda devagar, mas com a animação de corrida acelerada
-	local EGOR_WALKSPEED = 3
-	local EGOR_ANIM_ID = "rbxassetid://913376220"
-	local EGOR_ANIM_VEL = 6
+	-- Float Fake: gira na diagonal pra frente, flutuando em câmera lenta
+	local FAKE_GRAUS_SEG = 90                    -- 90 graus/s = uma volta a cada 4s
+	local FAKE_VEL_FRENTE = 6                    -- studs/s pra frente (bem devagar)
+	local FAKE_EIXO = Vector3.new(1, 0, 1).Unit  -- eixo diagonal: meio mortal + rolamento ao mesmo tempo
 
 	-- Fake Lag: anda um instante, CONGELA o boneco e depois teleporta pra frente
 	-- (congela 0,5s e teleporta; o ritmo original medido no vídeo era ~0,27s por ciclo)
@@ -2490,82 +2490,34 @@ xpcall(function()
 	local RAIO_ESPIRAL = 3       -- studs de raio da espiral
 	local EIXO_DIAGONAL = Vector3.new(1, 1, 0).Unit
 
-	local egorBtn = criarBtn(abaJogador, "Roblox Egor: OFF", UDim2.new(0, 0, 0, 590))
+	local egorBtn = criarBtn(abaJogador, "Roblox Egor", UDim2.new(0, 0, 0, 590))
 	local fakeLagBtn = criarBtn(abaJogador, "Fake Lag: OFF", UDim2.new(0, 0, 0, 625))
 	local floatLagBtn = criarBtn(abaJogador, "Float Lag: OFF", UDim2.new(0, 0, 0, 660))
+	local floatFakeBtn = criarBtn(abaJogador, "Float Fake: OFF", UDim2.new(0, 0, 0, 695))
 
-	-- ===== ROBLOX EGOR =====
-	local egorAtivo = false
-	local egorTrack = nil
-	local egorPronto = 0
-	local egorSpeedOriginal = nil
-
-	local function pararEgorAnim()
-		if egorTrack then
-			pcall(function() egorTrack:Stop() end)
-			pcall(function() egorTrack:Destroy() end)
-			egorTrack = nil
-		end
-	end
-
-	local function prepararEgorAnim(h)
-		pararEgorAnim()
-		local ok = pcall(function()
-			local animator = h:FindFirstChildWhichIsA("Animator")
-			if not animator then
-				animator = Instance.new("Animator")
-				animator.Parent = h
-			end
-			local anim = Instance.new("Animation")
-			anim.AnimationId = EGOR_ANIM_ID
-			egorTrack = animator:LoadAnimation(anim)
-			egorTrack.Priority = Enum.AnimationPriority.Movement
-		end)
-		if not ok then
-			egorTrack = nil
-			egorPronto = os.clock() + 1 -- falhou: tenta de novo daqui a 1s
-		end
-	end
-
+	-- ===== ROBLOX EGOR (script externo do ScriptBlox, sem verificação) =====
+	local egorOcupado = false
 	egorBtn.MouseButton1Click:Connect(function()
-		egorAtivo = not egorAtivo
-		local char = p.Character
-		local h = char and char:FindFirstChildOfClass("Humanoid")
-		if egorAtivo then
-			egorSpeedOriginal = (h and h.WalkSpeed ~= EGOR_WALKSPEED) and h.WalkSpeed or 16
-			egorPronto = 0
-		else
-			pararEgorAnim()
-			if h then h.WalkSpeed = egorSpeedOriginal or 16 end
-		end
-		egorBtn.Text = egorAtivo and "Roblox Egor: ON" or "Roblox Egor: OFF"
-		egorBtn.BackgroundColor3 = egorAtivo and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
-	end)
-
-	RunService.RenderStepped:Connect(function()
-		if not egorAtivo then return end
-		local char = p.Character
-		local h = char and char:FindFirstChildOfClass("Humanoid")
-		if not h or h.Health <= 0 then return end
-
-		if h.WalkSpeed ~= EGOR_WALKSPEED then h.WalkSpeed = EGOR_WALKSPEED end
-		if os.clock() < egorPronto then return end
-
-		if not egorTrack then
-			prepararEgorAnim(h)
-			if not egorTrack then return end
-		end
-
-		-- a animação só roda enquanto está andando
-		if h.MoveDirection.Magnitude > 0 then
-			if not egorTrack.IsPlaying then
-				egorTrack:Play()
-				egorTrack:AdjustSpeed(EGOR_ANIM_VEL)
+		if egorOcupado then return end
+		egorOcupado = true
+		egorBtn.Text = "Roblox Egor: carregando..."
+		task.spawn(function()
+			local ok, erro = pcall(function()
+				loadstring(game:HttpGet("https://scriptblox.com/raw/Universal-Script-Roblox-Egor-47272"))()
+			end)
+			if ok then
+				egorBtn.Text = "Roblox Egor: executado!"
+			else
+				egorBtn.Text = "Roblox Egor: erro (veja o console)"
+				warn("[xX_Xx Hub] Roblox Egor: " .. tostring(erro))
 			end
-		elseif egorTrack.IsPlaying then
-			egorTrack:Stop()
-		end
+			task.wait(2)
+			egorBtn.Text = "Roblox Egor"
+			egorOcupado = false
+		end)
 	end)
+
+	local desligarFloatFake -- definido mais abaixo; o Float Lag chama ele pra não rodar junto
 
 	-- ===== FAKE LAG + FLOAT LAG =====
 	local fakeLagAtivo = false
@@ -2631,6 +2583,7 @@ xpcall(function()
 			local char = p.Character
 			local hrp = char and char:FindFirstChild("HumanoidRootPart")
 			if not hrp then return end
+			if desligarFloatFake then desligarFloatFake() end
 			-- "para o lado" = direita da câmera no momento em que liga
 			local cam = Workspace.CurrentCamera
 			if cam then
@@ -2723,18 +2676,108 @@ xpcall(function()
 		end
 	end)
 
+	-- ===== FLOAT FAKE: gira na diagonal pra frente, flutuando em câmera lenta =====
+	local floatFakeAtivo = false
+	local autoRotateFake = nil
+
+	local function atualizarBotaoFloatFake()
+		floatFakeBtn.Text = floatFakeAtivo and "Float Fake: ON" or "Float Fake: OFF"
+		floatFakeBtn.BackgroundColor3 = floatFakeAtivo and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
+	end
+
+	desligarFloatFake = function()
+		if not floatFakeAtivo then return end
+		floatFakeAtivo = false
+		local char = p.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local h = char and char:FindFirstChildOfClass("Humanoid")
+		if hrp then
+			hrp.AssemblyLinearVelocity = Vector3.zero
+			hrp.AssemblyAngularVelocity = Vector3.zero
+			-- volta de pé, olhando pra onde estava virado (só o giro horizontal)
+			local olhar = hrp.CFrame.LookVector
+			local plano = Vector3.new(olhar.X, 0, olhar.Z)
+			if plano.Magnitude < 0.05 then
+				local cam = Workspace.CurrentCamera
+				local c = cam and cam.CFrame.LookVector or Vector3.new(0, 0, -1)
+				plano = Vector3.new(c.X, 0, c.Z)
+			end
+			if plano.Magnitude > 0.01 then
+				hrp.CFrame = CFrame.lookAt(hrp.Position, hrp.Position + plano.Unit)
+			end
+		end
+		if h then
+			h.PlatformStand = false
+			if autoRotateFake ~= nil then h.AutoRotate = autoRotateFake end
+			pcall(function() h:ChangeState(Enum.HumanoidStateType.GettingUp) end)
+		end
+		autoRotateFake = nil
+		atualizarBotaoFloatFake()
+	end
+
+	floatFakeBtn.MouseButton1Click:Connect(function()
+		if floatFakeAtivo then
+			desligarFloatFake()
+		else
+			if floatLagAtivo then
+				desligarFloatLag()
+				atualizarBotaoFloat()
+			end
+			floatFakeAtivo = true
+			atualizarBotaoFloatFake()
+		end
+	end)
+
+	local conexaoFloatFake
+	conexaoFloatFake = RunService.Heartbeat:Connect(function(dt)
+		if getgenv().MilkHubGen ~= GERACAO_HUB or not gui.Parent then
+			conexaoFloatFake:Disconnect()
+			return
+		end
+		if not floatFakeAtivo then return end
+
+		local char = p.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local h = char and char:FindFirstChildOfClass("Humanoid")
+		if not hrp or not h or h.Health <= 0 then return end
+
+		if autoRotateFake == nil then
+			autoRotateFake = h.AutoRotate
+		end
+		h.AutoRotate = false
+		h.PlatformStand = true -- solta o equilíbrio do boneco pra ele poder girar de verdade
+
+		-- "pra frente" = pra onde a câmera aponta (só horizontal)
+		local frente = Vector3.new(0, 0, -1)
+		local cam = Workspace.CurrentCamera
+		if cam then
+			local l = cam.CFrame.LookVector
+			local plano = Vector3.new(l.X, 0, l.Z)
+			if plano.Magnitude > 0.01 then frente = plano.Unit end
+		end
+
+		-- anda devagar pra frente e gira em volta do eixo diagonal; sem gravidade (flutua)
+		hrp.CFrame = (hrp.CFrame + frente * FAKE_VEL_FRENTE * dt)
+			* CFrame.fromAxisAngle(FAKE_EIXO, math.rad(FAKE_GRAUS_SEG * dt))
+		hrp.AssemblyLinearVelocity = Vector3.zero
+		hrp.AssemblyAngularVelocity = Vector3.zero
+	end)
+
 	p.CharacterAdded:Connect(function()
 		resetarFakeLag()
 		platOriginal = nil
-		egorTrack = nil
-		egorPronto = os.clock() + 0.5 -- espera o novo personagem carregar o Animator
+		autoRotateFake = nil
+		if floatFakeAtivo then
+			floatFakeAtivo = false
+			atualizarBotaoFloatFake()
+		end
 		if floatLagAtivo then
 			floatLagAtivo = false
 			atualizarBotaoFloat()
 		end
 	end)
 end, function(erro)
-	warn("[xX_Xx Hub] erro em Egor/Fake Lag/Float Lag: " .. tostring(erro))
+	warn("[xX_Xx Hub] erro em Egor/Fake Lag/Float Lag/Float Fake: " .. tostring(erro))
 end)
 
 -- ==================== ESP LINE POR PAPEL - ABA MM2 (NOVO) ====================
