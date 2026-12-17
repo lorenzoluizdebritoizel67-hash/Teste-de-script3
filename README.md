@@ -1,132 +1,45 @@
--- xX_Xx Hub v146 - PARTE 1/2: execute ESTA primeiro. Nada aparece na tela.
+-- xX_Xx Hub v147 - PARTE 1/2: execute ESTA primeiro. Nada aparece na tela.
 -- Depois execute a PARTE 2.
 getgenv().HUB_P1 = [==[
 if not game:IsLoaded() then game.Loaded:Wait() end
 
--- ==================== SISTEMA DE KEY (PRIMEIRO) ====================
-local KEY_CORRETA = "157"
-local VERSAO_HUB = "v146" -- Mude aqui para v147, v148... a cada update
+-- ==================== VERSÃO / JOGADOR ====================
+local VERSAO_HUB = "v147" -- Mude aqui para v148, v149... a cada update
 local p = game.Players.LocalPlayer
 local PlayerGui = p:WaitForChild("PlayerGui")
 getgenv().MilkHubGen = (getgenv().MilkHubGen or 0) + 1
 local GERACAO_HUB = getgenv().MilkHubGen
 
+
+-- ==================== INTRO: SÓ A FOTO ====================
 do
-local keyGui = Instance.new("ScreenGui", PlayerGui)
-keyGui.Name = "LorenzoKeySystem"
-keyGui.ResetOnSpawn = false
-keyGui.DisplayOrder = 100
+	local introGui = Instance.new("ScreenGui")
+	introGui.Name = "LorenzoIntroGui"
+	introGui.DisplayOrder = 9999
+	introGui.ResetOnSpawn = false
+	introGui.IgnoreGuiInset = true
+	introGui.Parent = PlayerGui
 
-local keyFrame = Instance.new("Frame", keyGui)
-keyFrame.Size = UDim2.new(0, 300, 0, 180)
-keyFrame.Position = UDim2.new(0.5, -150, 0.5, -90)
-keyFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
-keyFrame.BorderSizePixel = 0
-keyFrame.Active = true
-keyFrame.Draggable = true
+	local fundo = Instance.new("Frame", introGui)
+	fundo.Size = UDim2.new(1, 0, 1, 0)
+	fundo.BackgroundColor3 = Color3.fromRGB(255, 255, 255) -- o fundo da foto é branco
+	fundo.BorderSizePixel = 0
 
-local cornerKey = Instance.new("UICorner", keyFrame)
-cornerKey.CornerRadius = UDim.new(0, 10)
+	local foto = Instance.new("ImageLabel", fundo)
+	foto.Size = UDim2.new(1, 0, 1, 0)
+	foto.BackgroundTransparency = 1
+	foto.Image = "rbxassetid://137465016379895"
+	foto.ScaleType = Enum.ScaleType.Fit
 
-local strokeKey = Instance.new("UIStroke", keyFrame)
-strokeKey.Color = Color3.fromRGB(255, 0, 0)
-strokeKey.Thickness = 2
+	task.wait(1.8)
 
-local titleKey = Instance.new("TextLabel", keyFrame)
-titleKey.Size = UDim2.new(1, 0, 0, 35)
-titleKey.BackgroundTransparency = 1
-titleKey.Text = "SISTEMA DE KEY"
-titleKey.TextColor3 = Color3.fromRGB(255, 0, 0)
-titleKey.Font = Enum.Font.Code
-titleKey.TextSize = 18
-
-local textBoxKey = Instance.new("TextBox", keyFrame)
-textBoxKey.Size = UDim2.new(0.8, 0, 0, 35)
-textBoxKey.Position = UDim2.new(0.1, 0, 0.3, 0)
-textBoxKey.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-textBoxKey.TextColor3 = Color3.fromRGB(255, 255, 255)
-textBoxKey.PlaceholderText = "Digite a Key aqui..."
-textBoxKey.PlaceholderColor3 = Color3.fromRGB(150, 150, 150)
-textBoxKey.Font = Enum.Font.Code
-textBoxKey.TextSize = 14
-textBoxKey.Text = ""
-
-local cornerBox = Instance.new("UICorner", textBoxKey)
-cornerBox.CornerRadius = UDim.new(0, 6)
-
-local btnEntrar = Instance.new("TextButton", keyFrame)
-btnEntrar.Size = UDim2.new(0.8, 0, 0, 35)
-btnEntrar.Position = UDim2.new(0.1, 0, 0.6, 10)
-btnEntrar.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
-btnEntrar.TextColor3 = Color3.fromRGB(255, 255, 255)
-btnEntrar.Text = "ENTRAR"
-btnEntrar.Font = Enum.Font.Code
-btnEntrar.TextSize = 16
-
-local cornerBtn = Instance.new("UICorner", btnEntrar)
-cornerBtn.CornerRadius = UDim.new(0, 6)
-
-local keyAprovada = false
-
-btnEntrar.MouseButton1Click:Connect(function()
-	if textBoxKey.Text == KEY_CORRETA then
-		keyAprovada = true
-		keyGui:Destroy()
-	else
-		textBoxKey.Text = ""
-		textBoxKey.PlaceholderText = "Key Incorreta!"
-		textBoxKey.PlaceholderColor3 = Color3.fromRGB(255, 50, 50)
+	for i = 0, 1, 0.08 do
+		fundo.BackgroundTransparency = i
+		foto.ImageTransparency = i
+		task.wait(0.03)
 	end
-end)
 
-repeat task.wait() until keyAprovada
-end
-
--- ==================== TELA PRETA DE INTRO ====================
-do
-local introGui = Instance.new("ScreenGui", PlayerGui)
-introGui.Name = "LorenzoIntroGui"
-introGui.DisplayOrder = 9999
-introGui.ResetOnSpawn = false
-
-local fundoPreto = Instance.new("Frame", introGui)
-fundoPreto.Size = UDim2.new(1, 0, 1, 0)
-fundoPreto.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-fundoPreto.BorderSizePixel = 0
-
-local textoIntro = Instance.new("TextLabel", fundoPreto)
-textoIntro.Size = UDim2.new(1, 0, 0.25, 0)
-textoIntro.Position = UDim2.new(0, 0, 0.35, 0)
-textoIntro.BackgroundTransparency = 1
-textoIntro.Text = "xX_Xx Hub"
-textoIntro.TextColor3 = Color3.fromRGB(255, 0, 0)
-textoIntro.TextSize = 60
-textoIntro.TextScaled = true
-textoIntro.Font = Enum.Font.Code
-
-local constraintIntro = Instance.new("UITextSizeConstraint", textoIntro)
-constraintIntro.MaxTextSize = 80
-constraintIntro.MinTextSize = 24
-
-local textoVersao = Instance.new("TextLabel", fundoPreto)
-textoVersao.Size = UDim2.new(1, 0, 0.1, 0)
-textoVersao.Position = UDim2.new(0, 0, 0.58, 0)
-textoVersao.BackgroundTransparency = 1
-textoVersao.Text = "Versão: " .. VERSAO_HUB
-textoVersao.TextColor3 = Color3.fromRGB(200, 200, 200)
-textoVersao.TextSize = 24
-textoVersao.Font = Enum.Font.Code
-
-task.wait(1.8)
-
-for i = 0, 1, 0.08 do
-	fundoPreto.BackgroundTransparency = i
-	textoIntro.TextTransparency = i
-	textoVersao.TextTransparency = i
-	task.wait(0.03)
-end
-
-introGui:Destroy()
+	introGui:Destroy()
 end
 
 -- ==================== ÁUDIO LOCAL DO HUB ====================
@@ -1980,7 +1893,7 @@ xpcall(function()
 			if detectarPapelMM2(p) ~= "Murderer" then continue end
 ]==]
 print("[xX_Xx Hub] Parte 1 carregada. Agora execute a Parte 2.")
--- xX_Xx Hub v146 - PARTE 2/2: execute DEPOIS da Parte 1.
+-- xX_Xx Hub v147 - PARTE 2/2: execute DEPOIS da Parte 1.
 local P1 = getgenv().HUB_P1
 if type(P1) ~= "string" then
 	warn("[xX_Xx Hub] Execute a PARTE 1 primeiro.")
@@ -2466,60 +2379,111 @@ end, function(erro)
 	warn("[xX_Xx Hub] erro em Float/Gravidade: " .. tostring(erro))
 end)
 
--- ==================== ROBLOX EGOR + FAKE LAG + FLOAT LAG + FLOAT FAKE - ABA JOGADOR (NOVO) ====================
+-- ==================== ROBLOX EGOR + FAKE LAG + FLOAT FAKE - ABA JOGADOR ====================
 xpcall(function()
-	-- Float Fake: gira na diagonal pra frente, flutuando em câmera lenta
+	-- Fake Lag: anda um instante, CONGELA o boneco e depois teleporta pra frente
+	local T_ANDANDO = 0.05        -- segundos andando normal entre um congelamento e outro
+	local T_CONGELA_ANDAR = 0.35  -- segundos congelado antes de teleportar pra frente
+	local PASSO_TP = 4            -- studs que teleporta pra frente (sobe/desce pra ajustar a distância)
+	-- Pular travado: ao pular, congela o boneco no ar e teleporta pra cima
+	local T_CONGELA_PULO = 0.5     -- segundos congelado no ar
+	local ALTURA_TP = 6           -- studs que teleporta pra cima
+
+	-- Float Fake: flutua em câmera lenta, girando na diagonal, SUBINDO na direção que a câmera olha
 	local FAKE_GRAUS_SEG = 90                    -- 90 graus/s = uma volta a cada 4s
-	local FAKE_VEL_FRENTE = 6                    -- studs/s pra frente (bem devagar)
+	local FAKE_VEL_FRENTE = 6                    -- studs/s pra frente (direção da câmera)
+	local FAKE_VEL_CIMA = 4                      -- studs/s subindo (nunca desce)
 	local FAKE_EIXO = Vector3.new(1, 0, 1).Unit  -- eixo diagonal: meio mortal + rolamento ao mesmo tempo
 
-	-- Fake Lag: anda um instante, CONGELA o boneco e depois teleporta pra frente
-	-- (congela 0,5s e teleporta; o ritmo original medido no vídeo era ~0,27s por ciclo)
-	local T_ANDANDO = 0.05        -- segundos andando normal entre um congelamento e outro
-	local T_CONGELA_ANDAR = 0.5  -- segundos congelado antes de teleportar pra frente
-	local PASSO_TP = 12          -- studs que teleporta pra frente (sobe junto com o tempo congelado, pra manter a velocidade média)
-	-- Pular travado: ao pular, congela o boneco no ar e teleporta pra cima
-	local T_CONGELA_PULO = 0.5    -- segundos congelado no ar
-	local ALTURA_TP = 6          -- studs que teleporta pra cima
-
-	-- Float Lag: espiral 🌀 (gira na diagonal enquanto sobe e vai pro lado)
-	local VEL_CIMA = 25
-	local VEL_LADO = 20
-	local GRAUS_SEG = 900        -- giro do boneco no eixo diagonal
-	local ESPIRAL_GRAUS_SEG = 360 -- volta da espiral em torno da trajetória
-	local RAIO_ESPIRAL = 3       -- studs de raio da espiral
-	local EIXO_DIAGONAL = Vector3.new(1, 1, 0).Unit
-
-	local egorBtn = criarBtn(abaJogador, "Roblox Egor", UDim2.new(0, 0, 0, 590))
+	local egorBtn = criarBtn(abaJogador, "Roblox Egor: OFF", UDim2.new(0, 0, 0, 590))
 	local fakeLagBtn = criarBtn(abaJogador, "Fake Lag: OFF", UDim2.new(0, 0, 0, 625))
-	local floatLagBtn = criarBtn(abaJogador, "Float Lag: OFF", UDim2.new(0, 0, 0, 660))
-	local floatFakeBtn = criarBtn(abaJogador, "Float Fake: OFF", UDim2.new(0, 0, 0, 695))
+	local floatFakeBtn = criarBtn(abaJogador, "Float Fake: OFF", UDim2.new(0, 0, 0, 660))
 
-	-- ===== ROBLOX EGOR (script externo do ScriptBlox, sem verificação) =====
-	local egorOcupado = false
+	-- ===== ROBLOX EGOR =====
+	-- É o que o script do ScriptBlox faz, agora dentro do hub (sem carregar nada de fora):
+	-- WalkSpeed 3 + animação de corrida (913376220) a 6x enquanto você se mexe.
+	local EGOR_ANIM = "rbxassetid://913376220"
+	local EGOR_VEL_ANIM = 6
+	local EGOR_WALKSPEED = 3
+
+	local egorAtivo = false
+	local egorTrack = nil
+	local egorHum = nil -- humanoid dono da animação atual
+
+	local function pararEgorAnim()
+		if egorTrack then
+			pcall(function() egorTrack:Stop() end)
+			pcall(function() egorTrack:Destroy() end)
+		end
+		egorTrack = nil
+		egorHum = nil
+	end
+
+	local function prepararEgorAnim(h)
+		pararEgorAnim()
+		local animator = h:FindFirstChildWhichIsA("Animator")
+		if not animator then
+			animator = Instance.new("Animator")
+			animator.Parent = h
+		end
+		local anim = Instance.new("Animation")
+		anim.AnimationId = EGOR_ANIM
+		local ok, track = pcall(function() return animator:LoadAnimation(anim) end)
+		if ok and track then
+			track.Priority = Enum.AnimationPriority.Movement
+			egorTrack = track
+			egorHum = h
+		end
+	end
+
+	local function atualizarEgorBtn()
+		egorBtn.Text = egorAtivo and "Roblox Egor: ON" or "Roblox Egor: OFF"
+		egorBtn.BackgroundColor3 = egorAtivo and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
+	end
+
 	egorBtn.MouseButton1Click:Connect(function()
-		if egorOcupado then return end
-		egorOcupado = true
-		egorBtn.Text = "Roblox Egor: carregando..."
-		task.spawn(function()
-			local ok, erro = pcall(function()
-				loadstring(game:HttpGet("https://scriptblox.com/raw/Universal-Script-Roblox-Egor-47272"))()
-			end)
-			if ok then
-				egorBtn.Text = "Roblox Egor: executado!"
-			else
-				egorBtn.Text = "Roblox Egor: erro (veja o console)"
-				warn("[xX_Xx Hub] Roblox Egor: " .. tostring(erro))
-			end
-			task.wait(2)
-			egorBtn.Text = "Roblox Egor"
-			egorOcupado = false
-		end)
+		egorAtivo = not egorAtivo
+		if not egorAtivo then
+			pararEgorAnim()
+			local char = p.Character
+			local h = char and char:FindFirstChildOfClass("Humanoid")
+			if h then h.WalkSpeed = 16 end
+		end
+		atualizarEgorBtn()
 	end)
 
-	local desligarFloatFake -- definido mais abaixo; o Float Lag chama ele pra não rodar junto
+	local conexaoEgor
+	conexaoEgor = RunService.RenderStepped:Connect(function()
+		if getgenv().MilkHubGen ~= GERACAO_HUB or not gui.Parent then
+			conexaoEgor:Disconnect()
+			pararEgorAnim()
+			return
+		end
+		if not egorAtivo then return end
 
-	-- ===== FAKE LAG + FLOAT LAG =====
+		local char = p.Character
+		local h = char and char:FindFirstChildOfClass("Humanoid")
+		if not h or h.Health <= 0 then return end
+
+		-- boneco novo (respawn): refaz a animação nele
+		if egorHum ~= h then prepararEgorAnim(h) end
+
+		-- se você mexeu no Speed do hub (acima de 16), o seu valor manda
+		if ws <= 16 and h.WalkSpeed ~= EGOR_WALKSPEED then
+			h.WalkSpeed = EGOR_WALKSPEED
+		end
+
+		if egorTrack then
+			if h.MoveDirection.Magnitude == 0 then
+				if egorTrack.IsPlaying then egorTrack:Stop() end
+			elseif not egorTrack.IsPlaying then
+				egorTrack:Play()
+				egorTrack:AdjustSpeed(EGOR_VEL_ANIM)
+			end
+		end
+	end)
+
+	-- ===== FAKE LAG =====
 	local fakeLagAtivo = false
 	local estadoLag = "livre" -- "livre", "andar" (congelado andando) ou "pulo" (congelado no ar)
 	local tempoLag = 0
@@ -2542,33 +2506,6 @@ xpcall(function()
 		puloUsado = false
 	end
 
-	local floatLagAtivo = false
-	local ladoDir = Vector3.new(1, 0, 0)
-	local centro = Vector3.zero
-	local fase = 0
-	local anguloSpin = 0
-	local platOriginal = nil
-
-	local function atualizarBotaoFloat()
-		floatLagBtn.Text = floatLagAtivo and "Float Lag: ON" or "Float Lag: OFF"
-		floatLagBtn.BackgroundColor3 = floatLagAtivo and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
-	end
-
-	local function desligarFloatLag()
-		floatLagAtivo = false
-		local char = p.Character
-		local h = char and char:FindFirstChildOfClass("Humanoid")
-		local hrp = char and char:FindFirstChild("HumanoidRootPart")
-		if h and platOriginal ~= nil then h.PlatformStand = platOriginal end
-		platOriginal = nil
-		if hrp then
-			-- volta em pé, parado, onde parou
-			hrp.CFrame = CFrame.new(hrp.Position)
-			hrp.AssemblyLinearVelocity = Vector3.zero
-			hrp.AssemblyAngularVelocity = Vector3.zero
-		end
-	end
-
 	fakeLagBtn.MouseButton1Click:Connect(function()
 		fakeLagAtivo = not fakeLagAtivo
 		resetarFakeLag()
@@ -2576,31 +2513,14 @@ xpcall(function()
 		fakeLagBtn.BackgroundColor3 = fakeLagAtivo and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
 	end)
 
-	floatLagBtn.MouseButton1Click:Connect(function()
-		if floatLagAtivo then
-			desligarFloatLag()
-		else
-			local char = p.Character
-			local hrp = char and char:FindFirstChild("HumanoidRootPart")
-			if not hrp then return end
-			if desligarFloatFake then desligarFloatFake() end
-			-- "para o lado" = direita da câmera no momento em que liga
-			local cam = Workspace.CurrentCamera
-			if cam then
-				local r = cam.CFrame.RightVector
-				local plano = Vector3.new(r.X, 0, r.Z)
-				if plano.Magnitude > 0.01 then ladoDir = plano.Unit end
-			end
-			centro = hrp.Position
-			fase = 0
-			anguloSpin = 0
-			floatLagAtivo = true
+	local conexaoFakeLag
+	conexaoFakeLag = RunService.Heartbeat:Connect(function(dt)
+		if getgenv().MilkHubGen ~= GERACAO_HUB or not gui.Parent then
+			conexaoFakeLag:Disconnect()
+			if congelado then congelar(false) end
+			return
 		end
-		atualizarBotaoFloat()
-	end)
-
-	RunService.Heartbeat:Connect(function(dt)
-		if not fakeLagAtivo and not floatLagAtivo then return end
+		if not fakeLagAtivo then return end
 
 		local char = p.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -2610,73 +2530,44 @@ xpcall(function()
 			return
 		end
 
-		-- Fake Lag: anda um instante -> CONGELA o boneco -> teleporta pra frente
-		-- Pular travado: ao pular, congela o boneco no ar -> teleporta pra cima
-		if fakeLagAtivo then
-			local noAr = h.FloorMaterial == Enum.Material.Air
-			if not noAr then puloUsado = false end
+		local noAr = h.FloorMaterial == Enum.Material.Air
+		if not noAr then puloUsado = false end
 
-			if estadoLag == "livre" then
-				tempoLag += dt
-				if noAr and not puloUsado and h:GetState() == Enum.HumanoidStateType.Jumping then
-					puloUsado = true
-					estadoLag = "pulo"
-					tempoLag = 0
-					congelar(true)
-				elseif not noAr and h.MoveDirection.Magnitude > 0 and tempoLag >= T_ANDANDO then
-					estadoLag = "andar"
-					tempoLag = 0
-					dirTP = h.MoveDirection.Unit
-					congelar(true)
-				end
-			elseif estadoLag == "andar" then
-				tempoLag += dt
-				if h.MoveDirection.Magnitude > 0 then dirTP = h.MoveDirection.Unit end
-				if tempoLag >= T_CONGELA_ANDAR then
-					congelar(false)
-					hrp.CFrame = hrp.CFrame + dirTP * PASSO_TP
-					estadoLag = "livre"
-					tempoLag = 0
-				end
-			else -- "pulo"
-				tempoLag += dt
-				if tempoLag >= T_CONGELA_PULO then
-					congelar(false)
-					hrp.CFrame = hrp.CFrame + Vector3.new(0, ALTURA_TP, 0)
-					hrp.AssemblyLinearVelocity = Vector3.zero
-					estadoLag = "livre"
-					tempoLag = 0
-				end
+		if estadoLag == "livre" then
+			tempoLag += dt
+			if noAr and not puloUsado and h:GetState() == Enum.HumanoidStateType.Jumping then
+				puloUsado = true
+				estadoLag = "pulo"
+				tempoLag = 0
+				congelar(true)
+			elseif not noAr and h.MoveDirection.Magnitude > 0 and tempoLag >= T_ANDANDO then
+				estadoLag = "andar"
+				tempoLag = 0
+				dirTP = h.MoveDirection.Unit
+				congelar(true)
 			end
-		end
-
-		-- Float Lag 🌀: gira inclinado (eixo diagonal) numa espiral que sobe e vai pro lado
-		if floatLagAtivo then
-			if platOriginal == nil then
-				platOriginal = h.PlatformStand
+		elseif estadoLag == "andar" then
+			tempoLag += dt
+			if h.MoveDirection.Magnitude > 0 then dirTP = h.MoveDirection.Unit end
+			if tempoLag >= T_CONGELA_ANDAR then
+				congelar(false)
+				hrp.CFrame = hrp.CFrame + dirTP * PASSO_TP
+				estadoLag = "livre"
+				tempoLag = 0
 			end
-			h.PlatformStand = true -- o Humanoid não briga com o giro inclinado
-
-			local deriva = Vector3.new(0, VEL_CIMA, 0) + ladoDir * VEL_LADO
-			centro = centro + deriva * dt
-			fase += math.rad(ESPIRAL_GRAUS_SEG) * dt
-			anguloSpin += math.rad(GRAUS_SEG) * dt
-
-			-- dois eixos perpendiculares à trajetória, pra desenhar a espiral em volta dela
-			local d = deriva.Unit
-			local p1 = d:Cross(Vector3.yAxis)
-			if p1.Magnitude < 0.01 then p1 = d:Cross(Vector3.xAxis) end
-			p1 = p1.Unit
-			local p2 = d:Cross(p1).Unit
-			local pos = centro + (p1 * math.cos(fase) + p2 * math.sin(fase)) * RAIO_ESPIRAL
-
-			hrp.CFrame = CFrame.new(pos) * CFrame.fromAxisAngle(EIXO_DIAGONAL, anguloSpin)
-			hrp.AssemblyLinearVelocity = Vector3.zero
-			hrp.AssemblyAngularVelocity = Vector3.zero
+		else -- "pulo"
+			tempoLag += dt
+			if tempoLag >= T_CONGELA_PULO then
+				congelar(false)
+				hrp.CFrame = hrp.CFrame + Vector3.new(0, ALTURA_TP, 0)
+				hrp.AssemblyLinearVelocity = Vector3.zero
+				estadoLag = "livre"
+				tempoLag = 0
+			end
 		end
 	end)
 
-	-- ===== FLOAT FAKE: gira na diagonal pra frente, flutuando em câmera lenta =====
+	-- ===== FLOAT FAKE: câmera lenta, gira na diagonal, sobe na direção que você olha =====
 	local floatFakeAtivo = false
 	local autoRotateFake = nil
 
@@ -2685,7 +2576,7 @@ xpcall(function()
 		floatFakeBtn.BackgroundColor3 = floatFakeAtivo and Color3.fromRGB(180, 0, 0) or Color3.fromRGB(25, 25, 25)
 	end
 
-	desligarFloatFake = function()
+	local function desligarFloatFake()
 		if not floatFakeAtivo then return end
 		floatFakeAtivo = false
 		local char = p.Character
@@ -2719,10 +2610,6 @@ xpcall(function()
 		if floatFakeAtivo then
 			desligarFloatFake()
 		else
-			if floatLagAtivo then
-				desligarFloatLag()
-				atualizarBotaoFloat()
-			end
 			floatFakeAtivo = true
 			atualizarBotaoFloatFake()
 		end
@@ -2747,7 +2634,7 @@ xpcall(function()
 		h.AutoRotate = false
 		h.PlatformStand = true -- solta o equilíbrio do boneco pra ele poder girar de verdade
 
-		-- "pra frente" = pra onde a câmera aponta (só horizontal)
+		-- "pra frente" = pra onde a câmera aponta (só horizontal); a subida é separada e nunca negativa
 		local frente = Vector3.new(0, 0, -1)
 		local cam = Workspace.CurrentCamera
 		if cam then
@@ -2755,9 +2642,10 @@ xpcall(function()
 			local plano = Vector3.new(l.X, 0, l.Z)
 			if plano.Magnitude > 0.01 then frente = plano.Unit end
 		end
+		local deriva = frente * FAKE_VEL_FRENTE + Vector3.new(0, FAKE_VEL_CIMA, 0)
 
-		-- anda devagar pra frente e gira em volta do eixo diagonal; sem gravidade (flutua)
-		hrp.CFrame = (hrp.CFrame + frente * FAKE_VEL_FRENTE * dt)
+		-- avança devagar, sobe e gira em volta do eixo diagonal; sem gravidade
+		hrp.CFrame = (hrp.CFrame + deriva * dt)
 			* CFrame.fromAxisAngle(FAKE_EIXO, math.rad(FAKE_GRAUS_SEG * dt))
 		hrp.AssemblyLinearVelocity = Vector3.zero
 		hrp.AssemblyAngularVelocity = Vector3.zero
@@ -2765,19 +2653,14 @@ xpcall(function()
 
 	p.CharacterAdded:Connect(function()
 		resetarFakeLag()
-		platOriginal = nil
 		autoRotateFake = nil
 		if floatFakeAtivo then
 			floatFakeAtivo = false
 			atualizarBotaoFloatFake()
 		end
-		if floatLagAtivo then
-			floatLagAtivo = false
-			atualizarBotaoFloat()
-		end
 	end)
 end, function(erro)
-	warn("[xX_Xx Hub] erro em Egor/Fake Lag/Float Lag/Float Fake: " .. tostring(erro))
+	warn("[xX_Xx Hub] erro em Egor/Fake Lag/Float Fake: " .. tostring(erro))
 end)
 
 -- ==================== ESP LINE POR PAPEL - ABA MM2 (NOVO) ====================
