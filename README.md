@@ -1,17 +1,17 @@
--- xX_Xx Hub v147 - PARTE 1/2: execute ESTA primeiro. Nada aparece na tela.
+-- xX_Xx Hub v148 - PARTE 1/2: execute ESTA primeiro. Nada aparece na tela.
 -- Depois execute a PARTE 2.
 getgenv().HUB_P1 = [==[
 if not game:IsLoaded() then game.Loaded:Wait() end
 
 -- ==================== VERSÃO / JOGADOR ====================
-local VERSAO_HUB = "v147" -- Mude aqui para v148, v149... a cada update
+local VERSAO_HUB = "v148" -- Mude aqui para v149, v150... a cada update
 local p = game.Players.LocalPlayer
 local PlayerGui = p:WaitForChild("PlayerGui")
 getgenv().MilkHubGen = (getgenv().MilkHubGen or 0) + 1
 local GERACAO_HUB = getgenv().MilkHubGen
 
 
--- ==================== INTRO: SÓ A FOTO ====================
+-- ==================== INTRO: SÓ A LOGO + NOME DO HUB ====================
 do
 	local introGui = Instance.new("ScreenGui")
 	introGui.Name = "LorenzoIntroGui"
@@ -20,22 +20,36 @@ do
 	introGui.IgnoreGuiInset = true
 	introGui.Parent = PlayerGui
 
-	local fundo = Instance.new("Frame", introGui)
-	fundo.Size = UDim2.new(1, 0, 1, 0)
-	fundo.BackgroundColor3 = Color3.fromRGB(255, 255, 255) -- o fundo da foto é branco
-	fundo.BorderSizePixel = 0
-
-	local foto = Instance.new("ImageLabel", fundo)
-	foto.Size = UDim2.new(1, 0, 1, 0)
+	-- sem fundo: só a logo e o texto aparecem por cima do jogo
+	local foto = Instance.new("ImageLabel", introGui)
+	foto.AnchorPoint = Vector2.new(0.5, 0.5)
+	foto.Position = UDim2.new(0.5, 0, 0.45, 0)
+	foto.Size = UDim2.new(0.7, 0, 0.7, 0)
 	foto.BackgroundTransparency = 1
 	foto.Image = "rbxassetid://137465016379895"
 	foto.ScaleType = Enum.ScaleType.Fit
 
+	local texto = Instance.new("TextLabel", introGui)
+	texto.AnchorPoint = Vector2.new(0.5, 0.5)
+	texto.Position = UDim2.new(0.5, 0, 0.88, 0)
+	texto.Size = UDim2.new(0.8, 0, 0.1, 0)
+	texto.BackgroundTransparency = 1
+	texto.Text = "xX_Xx hub " .. VERSAO_HUB
+	texto.TextColor3 = Color3.fromRGB(0, 0, 0)
+	texto.TextStrokeColor3 = Color3.fromRGB(255, 255, 255) -- contorno branco fino: o texto preto não some em cena escura
+	texto.TextStrokeTransparency = 0.3
+	texto.Font = Enum.Font.GothamBold
+	texto.TextScaled = true
+	local limiteTexto = Instance.new("UITextSizeConstraint", texto)
+	limiteTexto.MaxTextSize = 40
+	limiteTexto.MinTextSize = 14
+
 	task.wait(1.8)
 
 	for i = 0, 1, 0.08 do
-		fundo.BackgroundTransparency = i
 		foto.ImageTransparency = i
+		texto.TextTransparency = i
+		texto.TextStrokeTransparency = 0.3 + 0.7 * i
 		task.wait(0.03)
 	end
 
@@ -431,8 +445,119 @@ local function atualizarEspArma()
 	end
 end
 
+-- ==================== DESENHO EM UI (no lugar da Drawing) ====================
+-- No celular a Drawing sai deslocada pra esquerda e pra baixo (no seu print, ~36px, o tamanho da barra
+-- do Roblox). Aqui as linhas e o círculo são Frames num ScreenGui com IgnoreGuiInset = true, que usa o
+-- MESMO espaço de coordenadas do WorldToViewportPoint: ficam exatamente em cima do alvo.
+-- Mesma interface da Drawing (From/To/Color/Thickness/Transparency/Visible/Position/Radius/Filled/Remove).
+do
+	local antiga = PlayerGui:FindFirstChild("xX_XxDesenho")
+	if antiga then antiga:Destroy() end
+
+	local camada = Instance.new("ScreenGui")
+	camada.Name = "xX_XxDesenho"
+	camada.IgnoreGuiInset = true
+	camada.ResetOnSpawn = false
+	camada.DisplayOrder = 10 -- abaixo do painel do hub (50)
+	camada.Parent = PlayerGui
+
+	local function semToque(obj)
+		obj.Active = false
+		pcall(function() obj.Interactable = false end)
+	end
+
+	-- objeto com a interface da Drawing: só mexe no Frame quando o valor realmente mudou
+	local function criarProxy(estado, atualizar)
+		return setmetatable({}, {
+			__index = estado,
+			__newindex = function(_, chave, valor)
+				if estado[chave] == valor then return end
+				estado[chave] = valor
+				atualizar(chave)
+			end,
+		})
+	end
+
+	getgenv().MilkNovaLinha = function()
+		local quadro = Instance.new("Frame")
+		quadro.AnchorPoint = Vector2.new(0.5, 0.5)
+		quadro.BackgroundColor3 = Color3.new(1, 1, 1)
+		quadro.BorderSizePixel = 0
+		quadro.Visible = false
+		semToque(quadro)
+		quadro.Parent = camada
+
+		local estado = {
+			From = Vector2.zero, To = Vector2.zero, Color = Color3.new(1, 1, 1),
+			Thickness = 1, Transparency = 1, Visible = false,
+		}
+		function estado.Remove()
+			quadro:Destroy()
+		end
+
+		local function atualizar(chave)
+			if chave == "From" or chave == "To" or chave == "Thickness" then
+				local d = estado.To - estado.From
+				quadro.Position = UDim2.fromOffset((estado.From.X + estado.To.X) / 2, (estado.From.Y + estado.To.Y) / 2)
+				quadro.Size = UDim2.fromOffset(d.Magnitude, estado.Thickness)
+				quadro.Rotation = math.deg(math.atan2(d.Y, d.X))
+			elseif chave == "Color" then
+				quadro.BackgroundColor3 = estado.Color
+			elseif chave == "Transparency" then
+				quadro.BackgroundTransparency = 1 - estado.Transparency
+			elseif chave == "Visible" then
+				quadro.Visible = estado.Visible
+			end
+		end
+		return criarProxy(estado, atualizar)
+	end
+
+	getgenv().MilkNovoCirculo = function()
+		local quadro = Instance.new("Frame")
+		quadro.AnchorPoint = Vector2.new(0.5, 0.5)
+		quadro.BackgroundTransparency = 1
+		quadro.BorderSizePixel = 0
+		quadro.Visible = false
+		semToque(quadro)
+		local canto = Instance.new("UICorner")
+		canto.CornerRadius = UDim.new(0.5, 0)
+		canto.Parent = quadro
+		local traco = Instance.new("UIStroke")
+		traco.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		traco.Parent = quadro
+		quadro.Parent = camada
+
+		local estado = {
+			Position = Vector2.zero, Radius = 150, Color = Color3.new(1, 1, 1),
+			Thickness = 1, Transparency = 1, Filled = false, Visible = false,
+		}
+		function estado.Remove()
+			quadro:Destroy()
+		end
+
+		local function atualizar(chave)
+			if chave == "Position" then
+				quadro.Position = UDim2.fromOffset(estado.Position.X, estado.Position.Y)
+			elseif chave == "Radius" then
+				quadro.Size = UDim2.fromOffset(estado.Radius * 2, estado.Radius * 2)
+			elseif chave == "Color" then
+				traco.Color = estado.Color
+				quadro.BackgroundColor3 = estado.Color
+			elseif chave == "Thickness" then
+				traco.Thickness = estado.Thickness
+			elseif chave == "Transparency" or chave == "Filled" then
+				traco.Transparency = 1 - estado.Transparency
+				quadro.BackgroundTransparency = estado.Filled and (1 - estado.Transparency) or 1
+			elseif chave == "Visible" then
+				quadro.Visible = estado.Visible
+			end
+		end
+		return criarProxy(estado, atualizar)
+	end
+end
+
 -- FOV AIMBOT
-local fovCircle = Drawing.new("Circle")
+local fovCircle = getgenv().MilkNovoCirculo()
 fovCircle.Visible = false
 fovCircle.Transparency = 0.7
 fovCircle.Thickness = 2
@@ -1893,7 +2018,7 @@ xpcall(function()
 			if detectarPapelMM2(p) ~= "Murderer" then continue end
 ]==]
 print("[xX_Xx Hub] Parte 1 carregada. Agora execute a Parte 2.")
--- xX_Xx Hub v147 - PARTE 2/2: execute DEPOIS da Parte 1.
+-- xX_Xx Hub v148 - PARTE 2/2: execute DEPOIS da Parte 1.
 local P1 = getgenv().HUB_P1
 if type(P1) ~= "string" then
 	warn("[xX_Xx Hub] Execute a PARTE 1 primeiro.")
@@ -2714,7 +2839,14 @@ xpcall(function()
 		local cam = Workspace.CurrentCamera
 		if not cam then return end
 		local vp = cam.ViewportSize
-		local origem = Vector2.new(vp.X / 2, emBaixo and vp.Y or 0)
+		-- a linha sai alinhada com o personagem: mesmo X dele na tela (embaixo = borda de baixo, em cima = borda de cima)
+		local xOrigem = vp.X / 2
+		local meuHrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+		if meuHrp then
+			local meuPonto, meuNaTela = cam:WorldToViewportPoint(meuHrp.Position)
+			if meuNaTela and meuPonto.Z > 0 then xOrigem = meuPonto.X end
+		end
+		local origem = Vector2.new(xOrigem, emBaixo and vp.Y or 0)
 
 		for _, plr in ipairs(Pessoas:GetPlayers()) do
 			if plr ~= p then
@@ -2725,7 +2857,7 @@ xpcall(function()
 
 				if alvo and h and h.Health > 0 then
 					if not linha then
-						linha = Drawing.new("Line")
+						linha = getgenv().MilkNovaLinha()
 						linha.Thickness = 1.5
 						linha.Transparency = 1
 						mm2TracerLines[plr] = linha
@@ -3450,7 +3582,7 @@ local function atualizarESP()
 			if espLineAtivo and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
 				local line = espTracerLines[plr]
 				if not line then
-					line = Drawing.new("Line")
+					line = getgenv().MilkNovaLinha()
 					line.Thickness = 1.5
 					line.Color = Color3.fromRGB(255, 0, 0)
 					line.Transparency = 1
@@ -3656,6 +3788,10 @@ excluir.MouseButton1Click:Connect(function()
 		pcall(function() l:Remove() end)
 	end
 	fovCircle:Remove()
+	pcall(function()
+		local camadaDesenho = PlayerGui:FindFirstChild("xX_XxDesenho")
+		if camadaDesenho then camadaDesenho:Destroy() end
+	end)
 	gui:Destroy()
 end)
 ]==]
